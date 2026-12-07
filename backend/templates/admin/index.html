@@ -1,0 +1,223 @@
+{% extends 'admin/base.html' %}
+{% load i18n unfold %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6">
+
+        {# ------------------------------------------------------------------ #}
+        {# Header — compact identity strip                                     #}
+        {# ------------------------------------------------------------------ #}
+        <section class="border border-base-200 dark:border-base-700 flex flex-col gap-3 lg:flex-row lg:items-center px-5 py-4 rounded-default shadow-sm bg-white dark:bg-base-900">
+            <div class="flex flex-col gap-1">
+                <h1 class="font-bold text-important text-xl">AI Pedagogical Assistant</h1>
+                <p class="text-subtle text-sm">Monitor lesson generation, inspection quality, and recent activity.</p>
+            </div>
+
+            <div class="border border-base-200 dark:border-base-700 flex flex-col gap-0.5 lg:ml-auto px-4 py-3 rounded-default bg-base-50 dark:bg-base-800 min-w-[160px]">
+                <span class="text-subtle text-xs uppercase tracking-wide">Welcome back</span>
+                <span class="font-semibold text-important text-sm">{% firstof user.get_full_name user.get_short_name user.username %}</span>
+                <span class="text-subtle text-xs">{% now "l, F j, Y" %}</span>
+            </div>
+        </section>
+
+        {# ------------------------------------------------------------------ #}
+        {# KPI cards — four metrics with differentiated accent colors          #}
+        {# ------------------------------------------------------------------ #}
+        <section class="flex flex-col gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="font-semibold text-important text-base">Overview</h2>
+                <p class="text-subtle text-sm">Live totals from the database.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {% for stat in dashboard_stats %}
+                    {% component "unfold/components/card.html" with href=stat.href class="h-full" %}
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="flex flex-col gap-1 min-w-0">
+                                <span class="font-medium text-subtle text-sm">{{ stat.title }}</span>
+                                {% component "unfold/components/title.html" with class="text-3xl" %}
+                                    {{ stat.value }}
+                                {% endcomponent %}
+                                <span class="text-subtle text-xs">{{ stat.description }}</span>
+                            </div>
+
+                            <div class="{{ stat.icon_border }} {{ stat.icon_bg }} flex items-center h-10 justify-center rounded-default text-white w-10 flex-shrink-0">
+                                <span class="material-symbols-outlined text-[20px]">{{ stat.icon }}</span>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-base-200 flex items-center justify-between mt-4 pt-3 dark:border-base-700">
+                            <span class="font-medium text-primary-600 text-xs dark:text-primary-400">View details</span>
+                            <span class="material-symbols-outlined text-subtle text-[18px]">arrow_forward</span>
+                        </div>
+                    {% endcomponent %}
+                {% endfor %}
+            </div>
+        </section>
+
+        {# ------------------------------------------------------------------ #}
+        {# Analytics — 7-day activity chart and review quality                 #}
+        {# ------------------------------------------------------------------ #}
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+            {# 7-day lesson activity — taller bars, readable labels #}
+            {% component "unfold/components/card.html" with title="Lessons Generated" description="Activity over the last 7 days" title_icon="insights" %}
+                {% if lessons_last_seven_days %}
+                    <div class="border border-base-200 dark:border-base-700 bg-base-50 dark:bg-base-800 flex items-center justify-between mb-5 px-4 py-2.5 rounded-default">
+                        <span class="text-subtle text-sm">Total this week</span>
+                        <span class="font-bold text-important text-lg">{{ lessons_last_seven_days }}</span>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        {% for day in lessons_by_day %}
+                            <div class="flex items-center gap-3">
+                                {# Day label — fixed width for alignment #}
+                                <div class="flex flex-col w-14 flex-shrink-0">
+                                    <span class="font-semibold text-important text-xs">{{ day.label }}</span>
+                                    <span class="text-subtle text-xs">{{ day.date_label }}</span>
+                                </div>
+
+                                {# Bar — 28px tall, proportional width, minimum 2% when count > 0 #}
+                                <div class="bg-base-100 dark:bg-base-800 flex-1 h-7 overflow-hidden rounded-default relative">
+                                    {% if day.count %}
+                                        <div class="bg-primary-600 dark:bg-primary-500 h-7 rounded-default flex items-center justify-end pr-2 transition-all"
+                                             style="width: max({{ day.percent }}%, 8%)">
+                                            <span class="font-semibold text-white text-xs">{{ day.count }}</span>
+                                        </div>
+                                    {% endif %}
+                                </div>
+
+                                {# Count — shown outside bar when bar is empty #}
+                                {% if not day.count %}
+                                    <span class="text-subtle text-xs w-6 text-right">0</span>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                        <span class="material-symbols-outlined text-4xl">insights</span>
+                        <p class="text-sm">No lessons generated in the last 7 days.</p>
+                    </div>
+                {% endif %}
+            {% endcomponent %}
+
+            {# Review quality — Correct / Wrong summary cards, no 6px line #}
+            {% component "unfold/components/card.html" with title="Review Quality" description="Correct vs wrong across all reviews" title_icon="verified" %}
+                {% if review_distribution %}
+                    <div class="flex flex-col gap-4">
+                        {# Summary stat cards #}
+                        <div class="grid grid-cols-2 gap-3">
+                            {% for item in review_distribution %}
+                                <div class="flex flex-col gap-2 p-4 rounded-default border
+                                    {% if item.color == 'green' %}
+                                        bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800
+                                    {% else %}
+                                        bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800
+                                    {% endif %}">
+                                    <div class="flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-[18px]
+                                            {% if item.color == 'green' %}text-green-600 dark:text-green-400
+                                            {% else %}text-red-600 dark:text-red-400{% endif %}">
+                                            {% if item.color == 'green' %}check_circle{% else %}cancel{% endif %}
+                                        </span>
+                                        <span class="font-semibold text-sm
+                                            {% if item.color == 'green' %}text-green-800 dark:text-green-200
+                                            {% else %}text-red-800 dark:text-red-200{% endif %}">
+                                            {{ item.title }}
+                                        </span>
+                                    </div>
+                                    <span class="font-bold text-3xl
+                                        {% if item.color == 'green' %}text-green-700 dark:text-green-300
+                                        {% else %}text-red-700 dark:text-red-300{% endif %}">
+                                        {{ item.count }}
+                                    </span>
+                                    <span class="text-xs
+                                        {% if item.color == 'green' %}text-green-600 dark:text-green-400
+                                        {% else %}text-red-600 dark:text-red-400{% endif %}">
+                                        {{ item.percent }}% of {{ total_reviews }} review{{ total_reviews|pluralize }}
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        {# Proportional stacked bar — 12px for visual context only #}
+                        <div class="bg-base-100 dark:bg-base-800 flex flex-row h-3 overflow-hidden rounded-default w-full">
+                            {% for item in review_distribution %}
+                                <div class="{% if item.color == 'green' %}bg-green-600 dark:bg-green-500{% else %}bg-red-600 dark:bg-red-500{% endif %} h-3"
+                                     style="width: {{ item.percent }}%"></div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                        <span class="material-symbols-outlined text-4xl">verified</span>
+                        <p class="text-sm">No reviews to analyse yet.</p>
+                    </div>
+                {% endif %}
+            {% endcomponent %}
+
+        </section>
+
+        {# ------------------------------------------------------------------ #}
+        {# Recent activity — latest lessons and reviews tables                 #}
+        {# ------------------------------------------------------------------ #}
+        <section class="flex flex-col gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="font-semibold text-important text-base">Recent Activity</h2>
+                <p class="text-subtle text-sm">Latest lesson packs and inspection reviews.</p>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+                {# Recent lessons table #}
+                {% component "unfold/components/card.html" with title="Recent Lessons" description="Latest 5 generated lesson packs" title_icon="menu_book" %}
+                    {% if recent_lessons %}
+                        {% component "unfold/components/table.html" with table=recent_lessons_table card_included=1 striped=1 %}
+                        {% endcomponent %}
+                        <div class="border-t border-base-200 dark:border-base-700 flex justify-end mt-3 pt-3">
+                            <a href="{{ lesson_changelist }}"
+                               class="font-medium text-primary-600 dark:text-primary-400 text-xs flex items-center gap-1 hover:underline">
+                                View all lessons
+                                <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                            <span class="material-symbols-outlined text-4xl">menu_book</span>
+                            <p class="text-sm">No lessons generated yet.</p>
+                        </div>
+                    {% endif %}
+                {% endcomponent %}
+
+                {# Recent reviews table #}
+                {% component "unfold/components/card.html" with title="Recent Reviews" description="Latest 5 inspection reviews" title_icon="fact_check" %}
+                    {% if recent_reviews %}
+                        {% component "unfold/components/table.html" with table=recent_reviews_table card_included=1 striped=1 %}
+                        {% endcomponent %}
+                        <div class="border-t border-base-200 dark:border-base-700 flex justify-end mt-3 pt-3">
+                            <a href="{{ review_changelist }}"
+                               class="font-medium text-primary-600 dark:text-primary-400 text-xs flex items-center gap-1 hover:underline">
+                                View all reviews
+                                <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                            <span class="material-symbols-outlined text-4xl">fact_check</span>
+                            <p class="text-sm">No reviews submitted yet.</p>
+                        </div>
+                    {% endif %}
+                {% endcomponent %}
+
+            </div>
+        </section>
+
+    </div>
+{% endblock %}

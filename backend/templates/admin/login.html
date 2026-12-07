@@ -1,0 +1,151 @@
+{% extends 'unfold/layouts/unauthenticated.html' %}
+
+{% load i18n static unfold %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    {{ form.media }}
+{% endblock %}
+
+{% block title %}
+    {{ title }} | {{ site_title }}
+{% endblock %}
+
+{% block content %}
+
+    {# ---- Centered welcome heading ---- #}
+    <div class="border-b border-base-200 dark:border-base-800 mb-8 pb-6 text-center">
+        <span class="block text-sm text-font-important-light dark:text-font-important-dark mb-1">
+            {% translate "Welcome back to" %}
+        </span>
+        <h1 class="block font-semibold text-primary-600 dark:text-primary-500 tracking-tight text-xl">
+            {{ site_title|default:_('System Admin') }}
+        </h1>
+    </div>
+
+    {# ---- Error messages ---- #}
+    {% include "unfold/helpers/messages.html" %}
+
+    {% if form.errors or form.non_field_errors %}
+        <div class="flex flex-col gap-4 mb-8 *:mb-0">
+            {% include "unfold/helpers/messages/errornote.html" with errors=form.errors %}
+            {% include "unfold/helpers/messages/error.html" with errors=form.non_field_errors %}
+
+            {% if user.is_authenticated %}
+                {% blocktranslate trimmed asvar message %}
+                    You are authenticated as {{ username }} but are not authorized to
+                    access this page. Would you like to login to a different account?
+                {% endblocktranslate %}
+                {% include "unfold/helpers/messages/error.html" with error=message %}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% block login_before %}{% endblock %}
+
+    <form action="{{ app_path }}" method="post" id="login-form" novalidate>
+        {% csrf_token %}
+
+        <div class="form-field flex flex-col group mb-4">
+            <div class="flex flex-col gap-1">
+                <label for="id_username"
+                       class="block font-medium mb-2 text-sm text-font-default-light dark:text-font-default-dark">
+                    {% translate "Username" %}<span class="text-red-500 ml-0.5">*</span>
+                </label>
+                <input type="text"
+                       name="username"
+                       id="id_username"
+                       autocomplete="username"
+                       autofocus
+                       class="border border-base-200 bg-white dark:bg-base-900 dark:border-base-700
+                              focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500
+                              px-3 py-2 rounded-default text-sm text-font-important-light
+                              dark:text-font-important-dark w-full transition">
+            </div>
+            {% if form.username.errors %}
+                <ul class="mt-1">
+                    {% for error in form.username.errors %}
+                        <li class="text-red-500 text-xs">{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+
+        {# Password field with show/hide toggle #}
+        <div class="form-field flex flex-col group mb-4">
+            <div class="flex flex-col gap-1">
+                <label for="id_password"
+                       class="block font-medium mb-2 text-sm text-font-default-light dark:text-font-default-dark">
+                    {% translate "Password" %}<span class="text-red-500 ml-0.5">*</span>
+                </label>
+
+                <div class="relative flex items-center">
+                    <input type="password"
+                           name="password"
+                           id="id_password"
+                           autocomplete="current-password"
+                           class="border border-base-200 bg-white dark:bg-base-900 dark:border-base-700
+                                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500
+                                  px-3 py-2 pr-10 rounded-default text-sm text-font-important-light
+                                  dark:text-font-important-dark w-full transition">
+
+                    {# Show / hide toggle button #}
+                    <button type="button"
+                            id="toggle-password"
+                            aria-label="Toggle password visibility"
+                            onclick="togglePassword()"
+                            class="absolute right-2 flex items-center justify-center
+                                   text-base-400 hover:text-primary-600 dark:hover:text-primary-400
+                                   focus:outline-none transition-colors">
+                        <span class="material-symbols-outlined text-[20px]" id="toggle-icon">visibility</span>
+                    </button>
+                </div>
+            </div>
+            {% if form.password.errors %}
+                <ul class="mt-1">
+                    {% for error in form.password.errors %}
+                        <li class="text-red-500 text-xs">{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+
+        {# Submit + optional password reset #}
+        <div class="flex flex-col gap-3 mt-6">
+            {% component "unfold/components/button.html" with submit=1 variant="primary" class="submit-row w-full" %}
+                {% translate 'Log in' %}
+                <span class="material-symbols-outlined relative right-0 transition-all group-hover:-right-1 text-sm">
+                    arrow_forward
+                </span>
+            {% endcomponent %}
+
+            {% url 'admin_password_reset' as password_reset_url %}
+            {% url 'admin:admin_password_reset' as unfold_password_reset_url %}
+
+            {% if password_reset_url or unfold_password_reset_url %}
+                {% component "unfold/components/button.html" with href=password_reset_url|default:unfold_password_reset_url variant="secondary" class="password-reset-link w-full" %}
+                    {% translate 'Forgotten your login credentials?' %}
+                {% endcomponent %}
+            {% endif %}
+        </div>
+    </form>
+
+    {% block login_after %}{% endblock %}
+
+    {# ---- Password toggle script ---- #}
+    <script>
+        function togglePassword() {
+            var input = document.getElementById('id_password');
+            var icon  = document.getElementById('toggle-icon');
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.textContent = 'visibility_off';
+            } else {
+                input.type = 'password';
+                icon.textContent = 'visibility';
+            }
+        }
+    </script>
+
+{% endblock %}
