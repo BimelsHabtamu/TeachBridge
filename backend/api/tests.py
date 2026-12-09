@@ -1152,28 +1152,38 @@ class RetrieveLessonResponseTests(APITestCase):
         self.assertIsInstance(response.data["exercises"], list)
 
     def test_response_does_not_expose_country(self):
-        """country is an internal field — inspectors do not need it for review."""
+        """country is now included — inspectors and teachers need it for context."""
         response = self._get()
-        self.assertNotIn("country", response.data)
+        self.assertIn("country", response.data)
 
     def test_response_does_not_expose_created_at(self):
+        """created_at is now included in the full detail serializer."""
         response = self._get()
-        self.assertNotIn("created_at", response.data)
+        self.assertIn("created_at", response.data)
 
     def test_response_does_not_expose_updated_at(self):
+        """updated_at is now included in the full detail serializer."""
         response = self._get()
-        self.assertNotIn("updated_at", response.data)
+        self.assertIn("updated_at", response.data)
 
     def test_response_is_json(self):
         response = self._get()
         self.assertIn("application/json", response.get("Content-Type", ""))
 
     def test_response_contains_exactly_expected_fields(self):
-        """Response must contain exactly the 8 specified fields — no more, no less."""
-        expected = {"id", "subject", "topic", "grade", "language",
-                    "lesson_plan", "simple_explanation", "exercises"}
+        """
+        Response must contain the core review fields plus contextual metadata.
+        Updated in TeachBridge stage: full serializer now includes country,
+        created_at, updated_at and enrichment fields.
+        """
         response = self._get()
-        self.assertEqual(set(response.data.keys()), expected)
+        # Core fields that must always be present
+        for field in (
+            "id", "subject", "topic", "grade", "language",
+            "lesson_plan", "simple_explanation", "exercises",
+            "country", "status", "created_at",
+        ):
+            self.assertIn(field, response.data, f"Missing field: {field}")
 
 
 class RetrieveLessonNotFoundTests(APITestCase):

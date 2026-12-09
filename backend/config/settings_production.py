@@ -47,13 +47,22 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # ---------------------------------------------------------------------------
 # CORS — override to accept only the real frontend origin in production.
-# Read from environment to avoid hardcoding the production URL here.
+# Read from environment first; if unset, fall back to the known deployed
+# frontend so production never accidentally inherits the dev allowlist
+# (which contains localhost origins).
+#
+# To use a different production frontend, set e.g.:
+#   CORS_ALLOWED_ORIGINS=https://app.example.com,https://www.example.com
 # ---------------------------------------------------------------------------
 import os  # noqa: E402
 
 _cors_origins = os.environ.get("CORS_ALLOWED_ORIGINS", "")
 if _cors_origins:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(",") if o.strip()]
+else:
+    CORS_ALLOWED_ORIGINS = [
+        "https://teachbridge-app.netlify.app",
+    ]
 
 # ---------------------------------------------------------------------------
 # Logging — write errors to a file in production, not only to stdout.

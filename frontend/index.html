@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeachBridge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="logged-out">
+<div class="auth" id="auth">
+  <button class="icon-btn theme-btn" type="button" aria-label="Toggle theme"><span class="ti"></span></button>
+  <div class="auth-card">
+    <svg class="logo" viewBox="0 0 40 40" aria-label="TeachBridge logo">
+      <defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3aa9e6"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs>
+      <rect width="40" height="40" rx="12" fill="url(#g2)"/>
+      <path d="M6 26 Q20 8 34 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M6 28 H34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M13 28 V22 M20 28 V18 M27 28 V22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <h2>TeachBridge</h2>
+    <p>Sign in to continue</p>
+    <div class="chips">
+      <button type="button" class="chip on" data-auth="login">Login</button>
+      <button type="button" class="chip" data-auth="register">Register</button>
+    </div>
+    <form id="f-auth" novalidate>
+      <label>Username<input name="username" required autocomplete="username" placeholder="e.g. aster_teacher"></label>
+      <label class="hide" id="l-name">Full name<input name="name" autocomplete="name" placeholder="Your full name"></label>
+      <label class="hide" id="l-email">Email (optional)<input name="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></label>
+      <p class="auth-note hide" id="auth-note">Registration is for teachers. Inspector accounts are created by an administrator.</p>
+      <button class="btn" type="submit" id="auth-btn">Login</button>
+    </form>
+  </div>
+</div>
+
+
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 40 40" aria-label="TeachBridge logo">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs>
+      <rect width="40" height="40" rx="12" fill="url(#g1)"/>
+      <path d="M6 26 Q20 8 34 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M6 28 H34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M13 28 V22 M20 28 V18 M27 28 V22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-name">TeachBridge</span>
+      <span class="brand-sub">Learn · Plan · Teach</span>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-btn active" data-view="dashboard">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></i>
+      <span>Dashboard</span>
+    </button>
+    <button class="nav-btn" data-view="planner">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></i>
+      <span>Lesson Planner</span>
+    </button>
+    <button class="nav-btn" data-view="quiz">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.6-2.3 2-2.3 3.2"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></svg></i>
+      <span>Quiz Generator</span>
+    </button>
+    <button class="nav-btn" data-view="multi">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></i>
+      <span>Multigrade Assistant</span>
+    </button>
+    <button class="nav-btn" data-view="studio">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></i>
+      <span>Visual &amp; Audio Studio</span>
+    </button>
+    <button class="nav-btn" data-view="library">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></i>
+      <span>Offline Library</span>
+    </button>
+    <button class="nav-btn" data-view="verify" data-role="inspector">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></i>
+      <span>Verification</span>
+      <b class="badge" id="badge-ver">0</b>
+    </button>
+    <button class="nav-btn" data-view="progress">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg></i>
+      <span>Progress Dashboard</span>
+    </button>
+    <button class="nav-btn" data-view="account">
+      <i><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></i>
+      <span>Account</span>
+    </button>
+  </nav>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <button class="menu" id="menu" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <h1 id="view-title">Dashboard</h1>
+    <div class="top-search" id="top-search-wrap">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="dash-search" type="search" placeholder="Search lessons, resources..." aria-label="Search lessons and resources">
+    </div>
+    <span class="spacer"></span>
+    <span class="pill" id="net-pill"><span class="dot"></span><span id="net-text">Online</span></span>
+    <button class="icon-btn theme-btn" type="button" aria-label="Toggle theme"><span class="ti"></span></button>
+    <div class="notif-wrap" id="notif-wrap">
+      <button class="icon-btn notif-btn" id="notif-btn" type="button" aria-label="Notifications" aria-expanded="false" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="notif-badge zero" id="notif-count">0</span>
+      </button>
+      <div class="notif-panel hide" id="notif-panel" role="dialog" aria-label="Notifications">
+        <div class="notif-head">
+          <span>Notifications</span>
+          <button type="button" class="notif-clear" id="notif-clear">Mark all read</button>
+        </div>
+        <div class="notif-list" id="notif-list"></div>
+      </div>
+    </div>
+    <button class="profile-pill" id="profile-pill" type="button" aria-label="Open account">
+      <span class="avatar" title="Teacher">T</span>
+      <span class="profile-name" id="top-user-name">Teacher</span>
+      <span class="profile-caret" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </span>
+    </button>
+  </header>
+
+  <main>
+    <!-- 0. DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="welcome" id="dash-welcome"></div>
+      <div class="dash-charts" id="dash-charts"></div>
+      <div class="dash-stats" id="dash-stats"></div>
+      <div class="quick-actions" id="dash-actions"></div>
+      <div class="dash-grid">
+        <div class="card dash-recent">
+          <div class="dash-card-head">
+            <h3>
+              <span class="dash-hicon dash-hicon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+              </span>
+              Recent Lessons
+            </h3>
+            <button type="button" class="dash-link-btn" data-go="library">View All →</button>
+          </div>
+          <div id="dash-recent"></div>
+        </div>
+        <div class="card dash-overview">
+          <div class="dash-card-head">
+            <h3>
+              <span class="dash-hicon dash-hicon-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-4"/></svg>
+              </span>
+              Learning Overview
+            </h3>
+            <select class="dash-period-select" id="dash-period" aria-label="Overview time range">
+              <option value="month">This Month</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+          <div id="dash-overview"></div>
+        </div>
+      </div>
+      <div class="dash-promo" id="dash-promo"></div>
+    </section>
+
+    <!-- LESSON RESULT VIEW -->
+    <section class="view" id="view-lesson"><div id="lesson-container"></div></section>
+
+    <!-- 1. LESSON PLANNER -->
+    <section class="view" id="view-planner">
+      <div class="intro"><h2>AI Lesson Planner</h2><p>Choose grade, subject, topic and duration to get a complete lesson plan.</p></div>
+      <form class="card form" id="f-planner" novalidate data-needs-meta="1">
+        <label>Country<select name="country" data-country required></select></label>
+        <label>Language<select name="language" data-language required></select></label>
+        <label>Grade<select name="grade" data-grades required></select></label>
+        <label>Subject<select name="subject" data-subjects></select></label>
+        <label>Topic<input name="topic" required placeholder="e.g. Fractions"></label>
+        <label>Duration<select name="duration"><option value="30">30 min</option><option value="45" selected>45 min</option><option value="60">60 min</option><option value="90">90 min</option></select></label>
+        <button class="btn" type="submit">Generate lesson plan</button>
+      </form>
+      <div id="out-planner"></div>
+    </section>
+
+    <!-- 2. QUIZ GENERATOR -->
+    <section class="view" id="view-quiz">
+      <div class="intro"><h2>Exercise &amp; Quiz Generator</h2><p>Create exercises adapted to grade level and learning ability.</p></div>
+      <form class="card form" id="f-quiz" novalidate data-needs-meta="1">
+        <label>Country<select name="country" data-country required></select></label>
+        <label>Language<select name="language" data-language required></select></label>
+        <label>Grade<select name="grade" data-grades required></select></label>
+        <label>Subject<select name="subject" data-subjects></select></label>
+        <label>Topic<input name="topic" required placeholder="e.g. The water cycle"></label>
+        <label>Learning level<select name="level"><option value="support">Needs support</option><option value="standard" selected>Standard</option><option value="advanced">Advanced</option></select></label>
+        <label>Questions per type<select name="count"><option>2</option><option selected>3</option><option>5</option></select></label>
+        <div class="checks full"><span>Question types</span>
+          <label><input type="checkbox" name="types" value="mcq" checked> Multiple choice</label>
+          <label><input type="checkbox" name="types" value="tf" checked> True / False</label>
+          <label><input type="checkbox" name="types" value="short"> Short answer</label>
+        </div>
+        <button class="btn" type="submit">Generate exercises</button>
+      </form>
+      <div id="out-quiz"></div>
+    </section>
+
+    <!-- 3. MULTIGRADE -->
+    <section class="view" id="view-multi">
+      <div class="intro"><h2>Multigrade Classroom Assistant</h2><p>One topic, separate tasks for every grade in your room.</p></div>
+      <form class="card form" id="f-multi" novalidate data-needs-meta="1">
+        <label>Country<select name="country" data-country required></select></label>
+        <label>Language<select name="language" data-language required></select></label>
+        <label>Subject<select name="subject" data-subjects></select></label>
+        <label>Topic<input name="topic" required placeholder="e.g. Plants and growth"></label>
+        <div class="full"><span class="lbl">Grades in your classroom (tap to select — from the selected country)</span><div class="chips" id="multi-grades"><span class="hint" id="multi-grades-note">Loading grades…</span></div></div>
+        <button class="btn" type="submit">Create grade tasks</button>
+      </form>
+      <div id="out-multi"></div>
+    </section>
+
+    <!-- 4. STUDIO -->
+    <section class="view" id="view-studio">
+      <div class="intro"><h2>Visual &amp; Audio Learning Studio</h2><p>Turn a complex topic into a simple explanation, a diagram and audio.</p></div>
+      <form class="card form" id="f-studio" novalidate data-needs-meta="1">
+        <label>Country<select name="country" data-country required></select></label>
+        <label>Language<select name="language" data-language required></select></label>
+        <label>Topic<input name="topic" required placeholder="e.g. Photosynthesis"></label>
+        <label>Grade<select name="grade" data-grades required></select></label>
+        <label>Voice for read-aloud<select name="lang"><option value="en-US">English</option><option value="fr-FR">Français</option><option value="es-ES">Español</option><option value="ar-SA">العربية</option></select></label>
+        <button class="btn" type="submit">Create learning material</button>
+      </form>
+      <div id="out-studio"></div>
+    </section>
+
+    <!-- 5. LIBRARY -->
+    <section class="view" id="view-library">
+      <div class="intro"><h2>Offline Resource Library</h2><p>Everything you save stays on this device, so it works without internet.</p></div>
+      <div class="card"><input id="lib-search" type="search" placeholder="Search saved materials..."></div>
+      <div id="lib-list"></div>
+    </section>
+
+    <!-- 6. VERIFICATION -->
+    <section class="view" id="view-verify">
+      <div class="intro"><h2>Teacher Verification</h2><p>Experienced teachers and inspectors review AI materials and submit corrections.</p></div>
+      <div class="chips" id="ver-filters"></div>
+      <div id="ver-list"></div>
+    </section>
+
+    <!-- 7. PROGRESS -->
+    <section class="view" id="view-progress">
+      <div class="intro"><h2>Classroom Progress Dashboard</h2><p>Record scores, spot learning difficulties and follow progress.</p></div>
+      <div class="stats" id="p-stats"></div>
+      <form class="card form" id="f-prog" novalidate>
+        <label>Student name<input name="student" required placeholder="Student name"></label>
+        <label>Grade<select name="grade" data-grades></select></label>
+        <label>Subject<select name="subject" data-subjects></select></label>
+        <label>Score (%)<input name="score" type="number" min="0" max="100" required placeholder="0 - 100"></label>
+        <button class="btn" type="submit">Add record</button>
+      </form>
+      <div class="card"><h3>Average score by subject</h3><div class="chart" id="p-chart"></div></div>
+      <div class="card"><h3>Student records</h3><div class="table-wrap"><table id="p-table"></table></div></div>
+    </section>
+    <section class="view" id="view-account">
+      <div class="intro"><h2>My Account</h2><p>Your profile and session.</p></div>
+      <div class="card" id="acc-info"></div>
+      <div class="card"><button class="btn bad" id="logout" type="button">Log out</button></div>
+    </section>
+  </main>
+</div>
+
+<div id="toasts"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

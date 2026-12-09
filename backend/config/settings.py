@@ -229,11 +229,16 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
-    # Throttle rates — scope 'generate_lesson' is used by GenerateLessonThrottle.
-    # 10 requests per hour per IP is appropriate for a teacher preparing lessons.
+    # Throttle rates:
+    # - 'generate_lesson'      → anonymous requests to POST /api/generate/
+    #   (10/hour per IP — isolated-area visitors without accounts).
+    # - 'generate_lesson_user'  → authenticated requests to POST /api/generate/
+    #   (20/hour per user — Teachers, Inspectors, and any logged-in account;
+    #   closes the gap where logged-in users skipped throttling entirely).
     # Override in tests via @override_settings(REST_FRAMEWORK={...}).
     'DEFAULT_THROTTLE_RATES': {
         'generate_lesson': '10/hour',
+        'generate_lesson_user': '20/hour',
     },
     # Centralized exception handler — returns safe JSON 500 for unexpected errors.
     'EXCEPTION_HANDLER': 'api.exception_handler.yia_exception_handler',
@@ -250,12 +255,20 @@ SIMPLE_JWT = {
 }
 
 # ---------------------------------------------------------------------------
-# CORS — allow frontend dev server to call this API
+# CORS — explicit allowlist only. Never use wildcard origins.
+#
+# Production frontend: https://teachbridge-app.netlify.app
+# Local development:   Live Server (5500) and common JS dev servers.
 # ---------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = [
+    # Deployed frontend
+    'https://teachbridge-app.netlify.app',
+    # Local development (vanilla frontend via VS Code Live Server)
+    'http://localhost:5500',
+    'http://127.0.0.1:5500',
+    # Common JS dev servers (kept from previous configuration)
     'http://localhost:3000',   # React / Next.js dev server
     'http://localhost:5173',   # Vite dev server
-    'http://127.0.0.1:5500',   # VS Code Live Server
 ]
 
 CORS_ALLOW_CREDENTIALS = False
