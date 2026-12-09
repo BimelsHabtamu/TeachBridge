@@ -39,6 +39,10 @@ const last = {};
      unrecoverable 401 both tokens are cleared.
    ===================================================== */
 const API_BASE = (window.TB_API_BASE || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+if (API_BASE.includes('YOUR_USERNAME')) {
+  // Deployment misconfiguration: frontend/config.js still has the placeholder.
+  console.error('[TeachBridge] Replace YOUR_USERNAME in frontend/config.js with your PythonAnywhere username before deploying.');
+}
 const tokens = {
   get() { return store.get('tb_tokens', null); },
   set(v) { store.set('tb_tokens', v); },
@@ -160,9 +164,114 @@ function toast(msg, type = 'ok') {
 }
 
 /* ========= setup selects & chips ========= */
-$$('select[data-grades]').forEach(s => s.innerHTML = GRADES.map(g => `<option>${g}</option>`).join(''));
+/* Subjects stay local (the backend accepts any subject string).
+   Countries, languages and grades come from GET /api/meta/ (Stage 2B.2). */
 $$('select[data-subjects]').forEach(s => s.innerHTML = SUBJECTS.map(g => `<option>${g}</option>`).join(''));
-$('#multi-grades').innerHTML = GRADES.slice(0, 6).map((g, i) => `<button type="button" class="chip ${i < 2 ? 'on' : ''}">${g}</button>`).join('');
+
+/* =====================================================
+   COURSE METADATA (Stage 2B.2) — GET /api/meta/
+   countries: [{name, grades[], languages[]}], languages: []
+   ===================================================== */
+const META = { countries: [], byName: new Map(), languages: [], loaded: false, failed: false };
+let currentCountry = store.get('tb_country', null);
+
+function fillSelect(sel, values, opts = {}) {
+  if (!sel) return;
+  const prev = opts.keep !== false ? sel.value : '';
+  const html = values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  if (opts.placeholder) {
+    sel.innerHTML = `<option value="" disabled ${prev && values.includes(prev) ? '' : 'selected'}>${esc(opts.placeholder)}</option>` + html;
+  } else {
+    sel.innerHTML = html;
+  }
+  if (prev && values.includes(prev)) sel.value = prev;
+  sel.disabled = opts.disabled || false;
+}
+
+const countryData = name => META.byName.get(name) || null;
+const gradesFor = name => (countryData(name) || {}).grades || [];
+const languagesFor = name => (countryData(name) || {}).languages || [];
+
+/** Rebuild the multigrade chips from the current country's grades,
+    preserving still-valid selections. */
+function renderMultiChips(grades) {
+  const box = $('#multi-grades');
+  if (!box) return;
+  if (!grades.length) {
+    box.innerHTML = '<span class="hint" id="multi-grades-note">No grades available.</span>';
+    return;
+  }
+  const selected = $$('.chip.on', box).map(c => c.textContent).filter(g => grades.includes(g));
+  const keep = selected.length ? selected : grades.slice(0, 2);
+  box.innerHTML = grades.map(g => `<button type="button" class="chip ${keep.includes(g) ? 'on' : ''}">${esc(g)}</button>`).join('');
+}
+
+/** Apply a country everywhere: selects, grades, languages, multigrade chips. */
+function applyCountry(name) {
+  if (!META.byName.has(name)) return;
+  currentCountry = name;
+  store.set('tb_country', name);
+  const grades = gradesFor(name);
+  const langs = languagesFor(name);
+  $$('select[data-country]').forEach(s => { s.value = name; });
+  $$('select[data-language]').forEach(s => fillSelect(s, langs));
+  $$('select[data-grades]').forEach(s => fillSelect(s, grades));
+  renderMultiChips(grades);
+}
+
+function setMetaState(message, { disabled } = {}) {
+  const ph = `<option value="" selected disabled>${esc(message)}</option>`;
+  $$('select[data-country]').forEach(s => { s.innerHTML = ph; s.disabled = true; });
+  $$('select[data-language]').forEach(s => { s.innerHTML = ph; s.disabled = true; });
+  $$('select[data-grades]').forEach(s => { s.innerHTML = ph; s.disabled = true; });
+  const box = $('#multi-grades');
+  if (box) { box.innerHTML = `<span class="hint" id="multi-grades-note">${esc(message)}</span>`; }
+}
+
+function loadMetaFromData(data) {
+  const list = (data && Array.isArray(data.countries)) ? data.countries.filter(c => c && c.name && Array.isArray(c.grades)) : [];
+  if (!list.length) return false;
+  META.countries = list.map(c => c.name);
+  META.byName = new Map(list.map(c => [c.name, c]));
+  META.languages = Array.isArray(data.languages) ? data.languages : [];
+  META.loaded = true;
+  META.failed = false;
+  $$('select[data-country]').forEach(s => fillSelect(s, META.countries, { keep: false }));
+  const start = currentCountry && META.byName.has(currentCountry) ? currentCountry : META.countries[0];
+  applyCountry(start);
+  return true;
+}
+
+let metaLoading = false;
+async function initMeta() {
+  // Load course metadata once, and only from an authenticated lesson context.
+  if (metaLoading || META.loaded) return;
+  metaLoading = true;
+  setMetaState('Loading course data…');
+  try {
+    const data = await api('/api/meta/');           // public endpoint; token attached when present
+    if (!loadMetaFromData(data)) throw new Error('Metadata response contained no countries.');
+    store.set('tb_meta_cache', { countries: data.countries, languages: META.languages });
+  } catch (err) {
+    // Offline / server failure → fall back to the last successfully cached
+    // metadata. Cached REAL data is not invented data; without a cache we
+    // block generation rather than guess country/grade combinations.
+    const cache = store.get('tb_meta_cache', null);
+    if (cache && loadMetaFromData(cache)) {
+      toast('Using saved course data (offline).', 'warn');
+      return;
+    }
+    META.loaded = false;
+    META.failed = true;
+    setMetaState('Metadata unavailable');
+    toast('Could not load course metadata. Lesson tools need a connection once.', 'err');
+  } finally {
+    metaLoading = false;
+  }
+}
+
+/* Country selects drive grades/languages everywhere */
+$$('select[data-country]').forEach(s => s.addEventListener('change', () => applyCountry(s.value)));
 
 /* ========= navigation ========= */
 function go(view) {
@@ -373,8 +482,15 @@ async function run(formId, outId, builder) {
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!validateForm(form)) return;
-    const d = Object.fromEntries(new FormData(form));
     const out = $('#' + outId), btn = $('button[type=submit]', form);
+    // Metadata-gated forms: never generate with invented country/grade data.
+    if (form.dataset.needsMeta === '1' && !META.loaded) {
+      out.innerHTML = '';
+      return toast(META.failed
+        ? 'Course metadata is unavailable. Reconnect once, then try again.'
+        : 'Course metadata is still loading — try again in a moment.', 'err');
+    }
+    const d = Object.fromEntries(new FormData(form));
     out.innerHTML = '<div class="loader"><span></span><span></span><span></span></div>';
     btn.disabled = true;
     try {
@@ -628,15 +744,27 @@ function clearAuthState() {
   store.set('tb_session', null);
 }
 
-function showAuthScreen() {
+function showAuthScreen(mode) {
   user = null;
   document.body.classList.add('logged-out');
+  document.body.classList.remove('show-landing');
   $('#auth').classList.remove('hide');
+  if (mode === 'login' || mode === 'register') setMode(mode);
+}
+
+/** Show the public landing page (default for unauthenticated visitors). */
+function showLanding() {
+  user = null;
+  document.body.classList.add('logged-out');
+  document.body.classList.add('show-landing');
+  $('#auth').classList.add('hide');
+  closeLpMenu();
 }
 
 /** Everything that happens once user is resolved (login or boot verification). */
 function startAppUI() {
   document.body.classList.remove('logged-out');
+  document.body.classList.remove('show-landing');
   $('#auth').classList.add('hide');
   records = store.get('tb_records_' + user.id, []);
   $('.avatar').textContent = (user.name || 'T')[0].toUpperCase();
@@ -651,6 +779,9 @@ function startAppUI() {
      <div class="acc-row"><span>Role</span><b>${user.role === 'inspector' ? 'Inspector' : 'Teacher'}</b></div>`;
   updateBadge();
   go('dashboard');
+  // Course metadata powers the authenticated lesson tools; load it only once
+  // a verified session exists (never on the public landing page).
+  initMeta();
 }
 
 /* Boot-time session verification:
@@ -659,7 +790,7 @@ function startAppUI() {
    (fail-closed: inspector navigation and verification stay hidden). */
 async function boot() {
   const t = tokens.get();
-  if (!t || !t.refresh) { showAuthScreen(); return; }
+  if (!t || !t.refresh) { showLanding(); return; }
   try {
     const me = await api('/api/me/');
     user = sessionFromMe(me);
@@ -685,6 +816,35 @@ async function boot() {
     }
   }
 }
+
+/* ========= public landing page ========= */
+function closeLpMenu() {
+  const links = $('#lpNavLinks');
+  const btn = $('#lpMenuBtn');
+  if (links) links.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function initLanding() {
+  const openLogin = () => showAuthScreen('login');
+  const openRegister = () => showAuthScreen('register');
+  if ($('#lpLoginBtn')) $('#lpLoginBtn').onclick = openLogin;
+  if ($('#lpCtaLogin')) $('#lpCtaLogin').onclick = openLogin;
+  if ($('#lpGetStartedBtn')) $('#lpGetStartedBtn').onclick = openRegister;
+  if ($('#lpHeroGetStarted')) $('#lpHeroGetStarted').onclick = openRegister;
+  if ($('#lpCtaGetStarted')) $('#lpCtaGetStarted').onclick = openRegister;
+
+  const menuBtn = $('#lpMenuBtn');
+  const links = $('#lpNavLinks');
+  if (menuBtn && links) {
+    menuBtn.onclick = () => {
+      const willOpen = !links.classList.contains('open');
+      links.classList.toggle('open', willOpen);
+      menuBtn.setAttribute('aria-expanded', String(willOpen));
+    };
+    links.querySelectorAll('a').forEach(a => a.addEventListener('click', closeLpMenu));
+  }
+}
+initLanding();
 
 $('.avatar').onclick = () => go('account');
 if ($('#profile-pill')) $('#profile-pill').onclick = () => go('account');
@@ -1347,5 +1507,6 @@ document.addEventListener('click', e => {
   viewLessonFromLib(id);
 });
 
-/* Start the app (must run after all declarations above) */
+/* Start the app (must run after all declarations above).
+   Metadata is loaded later, only after a verified session is established. */
 boot();

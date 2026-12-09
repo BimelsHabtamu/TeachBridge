@@ -46,22 +46,41 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # ---------------------------------------------------------------------------
-# CORS — override to accept only the real frontend origin in production.
+# CORS & CSRF — override to accept only the real frontend/backend origins.
 # Read from environment first; if unset, fall back to the known deployed
-# frontend so production never accidentally inherits the dev allowlist
+# frontends so production never accidentally inherits the dev allowlist
 # (which contains localhost origins).
 #
-# To use a different production frontend, set e.g.:
-#   CORS_ALLOWED_ORIGINS=https://app.example.com,https://www.example.com
+# Frontend hosts on Vercel: the regex below allows any
+# <project>.vercel.app / <project>-<preview>.vercel.app origin, because
+# Vercel generates a new hostname for every preview deployment. Restrict
+# this to your exact production domain once you have a custom domain:
+#   CORS_ALLOWED_ORIGIN_REGEXES = []
+#   CORS_ALLOWED_ORIGINS = https://your-domain.com
 # ---------------------------------------------------------------------------
 import os  # noqa: E402
+
+# Vercel production + preview origins (e.g. teachbridge.vercel.app,
+# teachbridge-git-main-bimelshabtamu.vercel.app)
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-zA-Z0-9-]+\.vercel\.app$"]
 
 _cors_origins = os.environ.get("CORS_ALLOWED_ORIGINS", "")
 if _cors_origins:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(",") if o.strip()]
+    CORS_ALLOWED_ORIGIN_REGEXES = []
 else:
     CORS_ALLOWED_ORIGINS = [
         "https://teachbridge-app.netlify.app",
+    ]
+
+_csrf_origins = os.environ.get("CSRF_TRUSTED_ORIGINS", "")
+if _csrf_origins:
+    CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(",") if o.strip()]
+else:
+    CSRF_TRUSTED_ORIGINS = [
+        f"https://{h}"
+        for h in ALLOWED_HOSTS
+        if h not in ("localhost", "127.0.0.1", "*") and not h.startswith(".")
     ]
 
 # ---------------------------------------------------------------------------

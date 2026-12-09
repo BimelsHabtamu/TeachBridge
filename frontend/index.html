@@ -8,8 +8,296 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="logged-out">
-<div class="auth" id="auth">
+<body class="logged-out show-landing">
+<!-- Public landing (unauthenticated) -->
+<div class="landing" id="landing">
+  <header class="lp-nav">
+    <div class="lp-nav-inner">
+      <a href="#lp-home" class="lp-brand" data-lp-nav="home">
+        <svg class="lp-logo" viewBox="0 0 40 40" aria-hidden="true">
+          <defs><linearGradient id="lpGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs>
+          <rect width="40" height="40" rx="12" fill="url(#lpGrad)"/>
+          <path d="M6 26 Q20 8 34 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <path d="M6 28 H34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <path d="M13 28 V22 M20 28 V18 M27 28 V22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <span class="lp-brand-text">TeachBridge</span>
+      </a>
+      <nav class="lp-nav-links" id="lpNavLinks" aria-label="Primary">
+        <a href="#lp-home" class="lp-nav-link" data-lp-nav="home">Home</a>
+        <a href="#lp-features" class="lp-nav-link" data-lp-nav="features">Features</a>
+        <a href="#lp-how" class="lp-nav-link" data-lp-nav="how">How It Works</a>
+        <a href="#lp-about" class="lp-nav-link" data-lp-nav="about">About</a>
+        <a href="#lp-contact" class="lp-nav-link" data-lp-nav="contact">Contact</a>
+      </nav>
+      <div class="lp-nav-actions">
+        <button class="lp-btn-ghost" type="button" id="lpLoginBtn">Login</button>
+        <button class="lp-btn-primary" type="button" id="lpGetStartedBtn">Get Started</button>
+        <button class="icon-btn theme-btn lp-theme" type="button" aria-label="Toggle theme"><span class="ti"></span></button>
+        <button class="lp-menu-btn" id="lpMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="lp-section lp-hero" id="lp-home">
+      <div class="lp-container lp-hero-grid">
+        <div class="lp-hero-copy">
+          <p class="lp-eyebrow">AI-assisted teaching, with human review</p>
+          <h1 class="lp-hero-title">Empowering Teachers.<br>Transforming Learning.</h1>
+          <p class="lp-hero-lead">TeachBridge helps educators create structured, curriculum-aware lesson plans, simplified explanations, and engaging assessments using AI, with human review to support educational quality.</p>
+          <div class="lp-hero-ctas">
+            <button class="lp-btn-primary lp-btn-lg" type="button" id="lpHeroGetStarted">Get Started</button>
+            <a class="lp-btn-secondary lp-btn-lg" href="#lp-features">Explore Features</a>
+          </div>
+        </div>
+        <div class="lp-hero-visual" aria-hidden="true">
+          <div class="lp-hero-art">
+            <svg viewBox="0 0 560 420" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="lpSky" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#e0f2fe"/>
+                  <stop offset="1" stop-color="#ccfbf1"/>
+                </linearGradient>
+                <linearGradient id="lpNavy" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#1e3a5f"/>
+                  <stop offset="1" stop-color="#0b2447"/>
+                </linearGradient>
+              </defs>
+              <rect x="20" y="30" width="520" height="340" rx="28" fill="url(#lpSky)"/>
+              <circle cx="120" cy="100" r="48" fill="#bae6fd" opacity="0.8"/>
+              <circle cx="440" cy="90" r="60" fill="#a7f3d0" opacity="0.7"/>
+              <rect x="70" y="140" width="200" height="180" rx="16" fill="#ffffff" stroke="#93c5fd" stroke-width="2"/>
+              <rect x="95" y="170" width="150" height="10" rx="5" fill="#1e3a5f"/>
+              <rect x="95" y="195" width="120" height="6" rx="3" fill="#64748b"/>
+              <rect x="95" y="215" width="150" height="6" rx="3" fill="#64748b"/>
+              <rect x="95" y="235" width="130" height="6" rx="3" fill="#64748b"/>
+              <rect x="95" y="260" width="80" height="28" rx="6" fill="#14b8a6"/>
+              <rect x="290" y="120" width="210" height="220" rx="16" fill="url(#lpNavy)"/>
+              <circle cx="395" cy="185" r="32" fill="#38bdf8" opacity="0.9"/>
+              <path d="M380 185 L392 197 L412 173" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <rect x="320" y="240" width="150" height="8" rx="4" fill="#bae6fd" opacity="0.6"/>
+              <rect x="340" y="265" width="110" height="8" rx="4" fill="#5eead4" opacity="0.7"/>
+              <rect x="355" y="290" width="80" height="8" rx="4" fill="#7dd3fc" opacity="0.5"/>
+              <path d="M160 340 Q280 280 420 320" stroke="#0f766e" stroke-width="3" stroke-dasharray="8 6" stroke-linecap="round" fill="none"/>
+              <circle cx="420" cy="320" r="6" fill="#14b8a6"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Problem and solution -->
+    <section class="lp-section lp-problem" id="lp-about">
+      <div class="lp-container">
+        <div class="lp-section-head lp-section-head-center">
+          <p class="lp-eyebrow">Why TeachBridge</p>
+          <h2 class="lp-section-title">Built for the realities of teaching today</h2>
+          <p class="lp-section-lead">TeachBridge supports educators who prepare lessons under real constraints, while keeping people at the centre of educational decisions.</p>
+        </div>
+        <div class="lp-two-col">
+          <div class="lp-panel lp-panel-muted">
+            <h3 class="lp-panel-title">Challenges teachers face</h3>
+            <ul class="lp-list">
+              <li>Limited access to teaching preparation resources.</li>
+              <li>Time-consuming lesson planning.</li>
+              <li>Difficulty creating suitable learning materials for different grade levels.</li>
+              <li>Need for educational content in local languages.</li>
+            </ul>
+          </div>
+          <div class="lp-panel lp-panel-accent">
+            <h3 class="lp-panel-title">How TeachBridge helps</h3>
+            <p class="lp-panel-text">TeachBridge gives teachers a structured starting point: generate lesson plans and learning materials aligned to country, subject, grade, topic, and language, then refine and review before classroom use. AI assists preparation; human reviewers help support educational quality.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="lp-section lp-features" id="lp-features">
+      <div class="lp-container">
+        <div class="lp-section-head lp-section-head-center">
+          <p class="lp-eyebrow">Key features</p>
+          <h2 class="lp-section-title">Everything you need to prepare with confidence</h2>
+        </div>
+        <div class="lp-feat-grid">
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M3 12h18"/><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+            </div>
+            <h3 class="lp-feat-title">AI-Powered Lesson Generation</h3>
+            <p class="lp-feat-text">Generate structured lesson plans and supporting materials from your teaching context, so you spend less time starting from scratch.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h6"/></svg>
+            </div>
+            <h3 class="lp-feat-title">Curriculum-Aware Content</h3>
+            <p class="lp-feat-text">Content is shaped around country, subject, and grade choices to better fit the curriculum context you teach in.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></svg>
+            </div>
+            <h3 class="lp-feat-title">Multilingual Learning Support</h3>
+            <p class="lp-feat-text">Choose from available instruction languages so materials can better match classroom language needs.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>
+            </div>
+            <h3 class="lp-feat-title">Simplified Lesson Explanations</h3>
+            <p class="lp-feat-text">Receive clear, student-friendly explanations that help you communicate complex ideas in accessible language.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h6"/></svg>
+            </div>
+            <h3 class="lp-feat-title">Exercises and Assessments</h3>
+            <p class="lp-feat-text">Build practice questions and assessment ideas alongside your lesson plan to support classroom activities.</p>
+          </article>
+          <article class="lp-feat-card">
+            <div class="lp-feat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3 class="lp-feat-title">Human Inspector Review</h3>
+            <p class="lp-feat-text">Generated content can be reviewed by inspectors, reinforcing a workflow where AI assists and people help validate quality.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="lp-section lp-how" id="lp-how">
+      <div class="lp-container">
+        <div class="lp-section-head lp-section-head-center">
+          <p class="lp-eyebrow">How TeachBridge works</p>
+          <h2 class="lp-section-title">A clear workflow from idea to classroom use</h2>
+        </div>
+        <div class="lp-steps">
+          <div class="lp-step">
+            <div class="lp-step-num">1</div>
+            <h3 class="lp-step-title">Teacher selects context</h3>
+            <p class="lp-step-text">Choose country, subject, grade, topic, and language to set the lesson context.</p>
+          </div>
+          <div class="lp-step">
+            <div class="lp-step-num">2</div>
+            <h3 class="lp-step-title">AI generates materials</h3>
+            <p class="lp-step-text">TeachBridge produces a structured lesson plan, explanations, and exercises to support preparation.</p>
+          </div>
+          <div class="lp-step">
+            <div class="lp-step-num">3</div>
+            <h3 class="lp-step-title">Human review</h3>
+            <p class="lp-step-text">A human inspector reviews generated content to help support educational quality before wider use.</p>
+          </div>
+          <div class="lp-step">
+            <div class="lp-step-num">4</div>
+            <h3 class="lp-step-title">Teacher uses materials</h3>
+            <p class="lp-step-text">Teachers access reviewed materials and adapt them for their classroom needs.</p>
+          </div>
+        </div>
+        <p class="lp-how-note">AI assists teachers; human review remains an important part of the workflow.</p>
+      </div>
+    </section>
+
+    <!-- Impact -->
+    <section class="lp-section lp-impact">
+      <div class="lp-container">
+        <div class="lp-section-head lp-section-head-center">
+          <p class="lp-eyebrow">Intended impact</p>
+          <h2 class="lp-section-title">Supporting educators where it matters most</h2>
+        </div>
+        <div class="lp-impact-grid">
+          <div class="lp-impact-item">
+            <div class="lp-impact-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <p>Save teachers time on lesson preparation.</p>
+          </div>
+          <div class="lp-impact-item">
+            <div class="lp-impact-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10"/></svg>
+            </div>
+            <p>Support multilingual education.</p>
+          </div>
+          <div class="lp-impact-item">
+            <div class="lp-impact-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20"/></svg>
+            </div>
+            <p>Improve access to structured teaching materials.</p>
+          </div>
+          <div class="lp-impact-item">
+            <div class="lp-impact-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <p>Support educators in underserved and low-resource communities.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="lp-section lp-cta-band">
+      <div class="lp-container lp-cta-inner">
+        <h2 class="lp-cta-title">Ready to Transform Your Teaching Experience?</h2>
+        <p class="lp-cta-text">Start creating structured, accessible, and engaging learning materials with TeachBridge.</p>
+        <div class="lp-hero-ctas lp-cta-buttons">
+          <button class="lp-btn-primary lp-btn-lg" type="button" id="lpCtaGetStarted">Get Started</button>
+          <button class="lp-btn-secondary lp-btn-lg" type="button" id="lpCtaLogin">Login</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-footer" id="lp-contact">
+    <div class="lp-container lp-footer-grid">
+      <div class="lp-footer-col">
+        <div class="lp-brand lp-footer-brand">
+          <svg class="lp-logo" viewBox="0 0 40 40" aria-hidden="true">
+            <defs><linearGradient id="lpGradF" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs>
+            <rect width="40" height="40" rx="12" fill="url(#lpGradF)"/>
+            <path d="M6 26 Q20 8 34 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M6 28 H34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M13 28 V22 M20 28 V18 M27 28 V22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <span class="lp-brand-text">TeachBridge</span>
+        </div>
+        <p class="lp-footer-desc">TeachBridge helps educators prepare structured, accessible learning materials with AI assistance and human review.</p>
+      </div>
+      <div class="lp-footer-col">
+        <h3 class="lp-footer-heading">Quick links</h3>
+        <ul class="lp-footer-links">
+          <li><a href="#lp-home">Home</a></li>
+          <li><a href="#lp-features">Features</a></li>
+          <li><a href="#lp-how">How It Works</a></li>
+          <li><a href="#lp-about">About</a></li>
+          <li><a href="#lp-contact">Contact</a></li>
+        </ul>
+      </div>
+      <div class="lp-footer-col">
+        <h3 class="lp-footer-heading">Features</h3>
+        <ul class="lp-footer-links">
+          <li><a href="#lp-features">Lesson generation</a></li>
+          <li><a href="#lp-features">Curriculum-aware content</a></li>
+          <li><a href="#lp-features">Multilingual support</a></li>
+          <li><a href="#lp-features">Human review</a></li>
+        </ul>
+      </div>
+      <div class="lp-footer-col">
+        <h3 class="lp-footer-heading">Contact</h3>
+        <p class="lp-footer-desc">Contact details are not listed in this app yet. Use the navigation above to explore TeachBridge.</p>
+      </div>
+    </div>
+    <div class="lp-container lp-footer-bottom">
+      <p class="lp-copyright">&copy; TeachBridge. All rights reserved.</p>
+    </div>
+  </footer>
+</div>
+
+<div class="auth hide" id="auth">
   <button class="icon-btn theme-btn" type="button" aria-label="Toggle theme"><span class="ti"></span></button>
   <div class="auth-card">
     <svg class="logo" viewBox="0 0 40 40" aria-label="TeachBridge logo">
@@ -35,8 +323,6 @@
     </form>
   </div>
 </div>
-
-
 
 <div class="overlay" id="overlay"></div>
 
@@ -274,6 +560,7 @@
 
 <div id="toasts"></div>
 
+<script src="config.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
