@@ -11,18 +11,94 @@
     <div class="flex flex-col gap-6">
 
         {# ------------------------------------------------------------------ #}
-        {# Header — compact identity strip                                     #}
+        {# Header — TeachBridge identity strip                                #}
         {# ------------------------------------------------------------------ #}
         <section class="border border-base-200 dark:border-base-700 flex flex-col gap-3 lg:flex-row lg:items-center px-5 py-4 rounded-default shadow-sm bg-white dark:bg-base-900">
-            <div class="flex flex-col gap-1">
-                <h1 class="font-bold text-important text-xl">AI Pedagogical Assistant</h1>
-                <p class="text-subtle text-sm">Monitor lesson generation, inspection quality, and recent activity.</p>
+            <div class="flex items-center gap-3">
+                <svg class="w-10 h-10 flex-shrink-0" viewBox="0 0 40 40" aria-hidden="true">
+                    <defs><linearGradient id="tbAdminLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#14b8a6"/></linearGradient></defs>
+                    <rect width="40" height="40" rx="12" fill="url(#tbAdminLogo)"/>
+                    <path d="M6 26 Q20 8 34 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M6 28 H34" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M13 28 V22 M20 28 V18 M27 28 V22" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+                <div class="flex flex-col gap-0.5">
+                    <h1 class="font-bold text-important text-xl">TeachBridge</h1>
+                    <p class="text-subtle text-sm">Learn · Plan · Teach — Monitor lesson generation, inspection quality, and recent activity.</p>
+                </div>
             </div>
 
             <div class="border border-base-200 dark:border-base-700 flex flex-col gap-0.5 lg:ml-auto px-4 py-3 rounded-default bg-base-50 dark:bg-base-800 min-w-[160px]">
                 <span class="text-subtle text-xs uppercase tracking-wide">Welcome back</span>
                 <span class="font-semibold text-important text-sm">{% firstof user.get_full_name user.get_short_name user.username %}</span>
                 <span class="text-subtle text-xs">{% now "l, F j, Y" %}</span>
+            </div>
+        </section>
+
+        {# ------------------------------------------------------------------ #}
+        {# Charts — Progress Chart, Subject Bar Chart, and Combining Chart    #}
+        {# ------------------------------------------------------------------ #}
+        <section class="flex flex-col gap-3">
+            <div class="flex flex-col gap-0.5">
+                <h2 class="font-semibold text-important text-base">Analytics Charts</h2>
+                <p class="text-subtle text-sm">Trend chart, subject bar chart, and combined lessons &amp; reviews chart.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {% component "unfold/components/card.html" with title="Progress Chart" description="7-day lesson generation trend" title_icon="show_chart" class="h-full" %}
+                    {% if dashboard_charts.has_trend_data %}
+                        <div class="flex items-center gap-3 mb-2 text-xs text-subtle">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>
+                                Lessons / day
+                            </span>
+                        </div>
+                        {{ dashboard_charts.trend_svg }}
+                    {% else %}
+                        <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                            <span class="material-symbols-outlined text-4xl">show_chart</span>
+                            <p class="text-sm">No trend data yet.</p>
+                        </div>
+                    {% endif %}
+                {% endcomponent %}
+
+                {% component "unfold/components/card.html" with title="Subject Bar Chart" description="Lessons created per subject" title_icon="bar_chart" class="h-full" %}
+                    {% if dashboard_charts.has_bar_data %}
+                        <div class="flex items-center gap-3 mb-2 text-xs text-subtle">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span>
+                                Lesson packs
+                            </span>
+                        </div>
+                        {{ dashboard_charts.bar_svg }}
+                    {% else %}
+                        <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                            <span class="material-symbols-outlined text-4xl">bar_chart</span>
+                            <p class="text-sm">No subject data yet.</p>
+                        </div>
+                    {% endif %}
+                {% endcomponent %}
+
+                {% component "unfold/components/card.html" with title="Combining Chart" description="Lessons (bars) &amp; reviews (line)" title_icon="stacked_line_chart" class="h-full" %}
+                    {% if dashboard_charts.has_combo_data %}
+                        <div class="flex items-center gap-4 mb-2 text-xs text-subtle">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span>
+                                Lessons
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                                Reviews
+                            </span>
+                        </div>
+                        {{ dashboard_charts.combo_svg }}
+                    {% else %}
+                        <div class="flex flex-col items-center justify-center gap-2 py-10 text-subtle">
+                            <span class="material-symbols-outlined text-4xl">stacked_line_chart</span>
+                            <p class="text-sm">No combined activity yet.</p>
+                        </div>
+                    {% endif %}
+                {% endcomponent %}
             </div>
         </section>
 

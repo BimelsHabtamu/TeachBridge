@@ -48,12 +48,11 @@ INSTALLED_APPS = [
 ]
 
 UNFOLD = {
-    'SITE_TITLE': 'System Admin',
-    'SITE_HEADER': 'AI Pedagogical Assistant',
-    'SITE_URL': '/admin/',
+    'SITE_TITLE': 'TeachBridge Admin',
+    'SITE_HEADER': 'TeachBridge',
+    'SITE_URL': os.environ.get('FRONTEND_URL', 'http://127.0.0.1:5500/frontend/index.html#lp-home'),
     'SITE_SYMBOL': 'school',
     'DASHBOARD_CALLBACK': 'api.dashboard.dashboard_callback',
-    'ENVIRONMENT': 'api.dashboard.environment_callback',
 
     # -----------------------------------------------------------------------
     # Brand colors: deep navy/indigo primary, clean neutral base.

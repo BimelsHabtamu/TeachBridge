@@ -8,12 +8,28 @@
 
 .yia-flag-svg {
     display: inline-block;
-    width: 20px;
-    height: 14px;
+    width: 22px;
+    height: 15px;
+    object-fit: cover;
     border-radius: 2px;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
     flex-shrink: 0;
     vertical-align: middle;
+}
+
+.yia-flag-fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 15px;
+    border-radius: 2px;
+    background: #1e3a8a;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
 }
 
 .yia-globe-svg {

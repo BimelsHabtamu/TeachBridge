@@ -206,17 +206,22 @@ function renderMultiChips(grades) {
   box.innerHTML = grades.map(g => `<button type="button" class="chip ${keep.includes(g) ? 'on' : ''}">${esc(g)}</button>`).join('');
 }
 
-/** Apply a country everywhere: selects, grades, languages, multigrade chips. */
+/** Apply a country everywhere: selects, languages, multigrade chips.
+    Grades are always Grade 1–12 (fixed list from the API), so they are
+    never changed when the country changes. */
 function applyCountry(name) {
   if (!META.byName.has(name)) return;
   currentCountry = name;
   store.set('tb_country', name);
-  const grades = gradesFor(name);
   const langs = languagesFor(name);
   $$('select[data-country]').forEach(s => { s.value = name; });
   $$('select[data-language]').forEach(s => fillSelect(s, langs));
-  $$('select[data-grades]').forEach(s => fillSelect(s, grades));
-  renderMultiChips(grades);
+  // Grades stay Grade 1–12 — only refresh if they are still showing the
+  // placeholder (first load).
+  $$('select[data-grades]').forEach(s => {
+    if (!s.value || s.options[0]?.disabled) fillSelect(s, META.grades || []);
+  });
+  renderMultiChips(META.grades || []);
 }
 
 function setMetaState(message, { disabled } = {}) {
@@ -234,9 +239,14 @@ function loadMetaFromData(data) {
   META.countries = list.map(c => c.name);
   META.byName = new Map(list.map(c => [c.name, c]));
   META.languages = Array.isArray(data.languages) ? data.languages : [];
+  // All countries return the same Grade 1–12 list — take it from the first entry.
+  META.grades = list[0].grades;
   META.loaded = true;
   META.failed = false;
   $$('select[data-country]').forEach(s => fillSelect(s, META.countries, { keep: false }));
+  // Populate grades once for every grade select
+  $$('select[data-grades]').forEach(s => fillSelect(s, META.grades));
+  renderMultiChips(META.grades);
   const start = currentCountry && META.byName.has(currentCountry) ? currentCountry : META.countries[0];
   applyCountry(start);
   return true;
@@ -244,20 +254,17 @@ function loadMetaFromData(data) {
 
 let metaLoading = false;
 async function initMeta() {
-  // Load course metadata once, and only from an authenticated lesson context.
   if (metaLoading || META.loaded) return;
   metaLoading = true;
   setMetaState('Loading course data…');
   try {
-    const data = await api('/api/meta/');           // public endpoint; token attached when present
-    if (!loadMetaFromData(data)) throw new Error('Metadata response contained no countries.');
+    // /api/meta/ is public — skip auth so a token expiry never blocks it.
+    const data = await api('/api/meta/', { auth: false });
+    if (!loadMetaFromDataWithDropdowns(data)) throw new Error('Metadata response contained no countries.');
     store.set('tb_meta_cache', { countries: data.countries, languages: META.languages });
   } catch (err) {
-    // Offline / server failure → fall back to the last successfully cached
-    // metadata. Cached REAL data is not invented data; without a cache we
-    // block generation rather than guess country/grade combinations.
     const cache = store.get('tb_meta_cache', null);
-    if (cache && loadMetaFromData(cache)) {
+    if (cache && loadMetaFromDataWithDropdowns(cache)) {
       toast('Using saved course data (offline).', 'warn');
       return;
     }
@@ -273,6 +280,141 @@ async function initMeta() {
 /* Country selects drive grades/languages everywhere */
 $$('select[data-country]').forEach(s => s.addEventListener('change', () => applyCountry(s.value)));
 
+/* =====================================================
+   SEARCHABLE COUNTRY DROPDOWN (Stage custom)
+   Replaces every <select data-country> with a custom
+   keyboard-accessible searchable widget.
+   ===================================================== */
+/* =====================================================
+   SEARCHABLE COUNTRY DROPDOWN
+   One document-level listener handles all instances.
+   ===================================================== */
+let _openCsearch = null; // currently open dropdown instance
+
+function buildSearchableCountryDropdown(nativeSelect) {
+  if (nativeSelect._tbSearchable) return;
+  nativeSelect._tbSearchable = true;
+  nativeSelect.classList.add('hide');
+
+  const wrap = document.createElement('div');
+  wrap.className = 'csearch-wrap';
+  nativeSelect.insertAdjacentElement('afterend', wrap);
+
+  const display = document.createElement('button');
+  display.type = 'button';
+  display.className = 'csearch-display';
+  display.setAttribute('aria-haspopup', 'listbox');
+  display.setAttribute('aria-expanded', 'false');
+  wrap.appendChild(display);
+
+  const panel = document.createElement('div');
+  panel.className = 'csearch-panel hide';
+  panel.setAttribute('role', 'listbox');
+  wrap.appendChild(panel);
+
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'csearch-search-wrap';
+  searchWrap.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.className = 'csearch-input';
+  searchInput.placeholder = 'Search country…';
+  searchInput.setAttribute('aria-label', 'Search country');
+  searchWrap.appendChild(searchInput);
+  panel.appendChild(searchWrap);
+
+  const list = document.createElement('div');
+  list.className = 'csearch-list';
+  panel.appendChild(list);
+
+  function renderList(filter) {
+    const q = (filter || '').toLowerCase();
+    const opts = [...nativeSelect.options].filter(o => o.value && (!q || o.text.toLowerCase().includes(q)));
+    list.innerHTML = '';
+    if (!opts.length) { list.innerHTML = '<div class="csearch-empty">No countries found</div>'; return; }
+    opts.forEach(o => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'csearch-item' + (o.value === nativeSelect.value ? ' selected' : '');
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(o.value === nativeSelect.value));
+      item.dataset.value = o.value;
+      item.textContent = o.text;
+      list.appendChild(item);
+    });
+  }
+
+  function updateDisplay() {
+    const sel = nativeSelect.options[nativeSelect.selectedIndex];
+    display.textContent = (sel && sel.value) ? sel.text : 'Select country…';
+  }
+
+  function openPanel() {
+    // Close any other open dropdown first
+    if (_openCsearch && _openCsearch !== inst) _openCsearch.closePanel();
+    _openCsearch = inst;
+    panel.classList.remove('hide');
+    display.setAttribute('aria-expanded', 'true');
+    searchInput.value = '';
+    renderList('');
+    requestAnimationFrame(() => searchInput.focus());
+  }
+
+  function closePanel() {
+    panel.classList.add('hide');
+    display.setAttribute('aria-expanded', 'false');
+    if (_openCsearch === inst) _openCsearch = null;
+  }
+
+  // Store instance reference for cross-instance coordination
+  const inst = { closePanel, wrap };
+
+  // Toggle on display button click — stop propagation so the document
+  // listener does NOT immediately close the panel we just opened.
+  display.addEventListener('click', e => {
+    e.stopPropagation();
+    panel.classList.contains('hide') ? openPanel() : closePanel();
+  });
+
+  // Keep panel open when interacting inside it
+  panel.addEventListener('click', e => {
+    e.stopPropagation();
+    const item = e.target.closest('.csearch-item');
+    if (!item) return;
+    nativeSelect.value = item.dataset.value;
+    nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    updateDisplay();
+    closePanel();
+  });
+
+  // Filter while typing — panel must stay open
+  searchInput.addEventListener('input', e => { e.stopPropagation(); renderList(searchInput.value); });
+  searchInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closePanel(); });
+
+  // Rebuild when native options are replaced (fillSelect)
+  const obs = new MutationObserver(() => { updateDisplay(); if (!panel.classList.contains('hide')) renderList(searchInput.value); });
+  obs.observe(nativeSelect, { childList: true });
+
+  nativeSelect._tbUpdateDisplay = updateDisplay;
+  updateDisplay();
+}
+
+// Single document listener closes any open dropdown when clicking outside
+document.addEventListener('click', () => { if (_openCsearch) _openCsearch.closePanel(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && _openCsearch) _openCsearch.closePanel(); });
+
+function initSearchableDropdowns() {
+  $$('select[data-country]').forEach(buildSearchableCountryDropdown);
+}
+
+// Hook into meta load: rebuild searchable dropdowns after data arrives
+const _origLoadMetaFn = loadMetaFromData;
+function loadMetaFromDataWithDropdowns(data) {
+  const result = _origLoadMetaFn(data);
+  if (result) setTimeout(initSearchableDropdowns, 0);
+  return result;
+}
+
 /* ========= navigation ========= */
 function go(view) {
   // Verification is restricted to server-verified inspector accounts.
@@ -283,9 +425,11 @@ function go(view) {
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   $$('.nav-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   document.body.classList.toggle('on-dashboard', view === 'dashboard');
-  $('#view-title').textContent = TITLES[view];
+  $('#view-title').textContent = TITLES[view] || view;
   closeMenu();
   if (typeof closeNotifPanel === 'function') closeNotifPanel();
+  // Persist across page refresh (session-scoped, cleared when tab closes)
+  try { sessionStorage.setItem('tb_last_view', view); } catch (_) {}
   if (view === 'dashboard') renderDashboard();
   if (view === 'library') renderLib();
   if (view === 'verify') renderVer();
@@ -309,52 +453,61 @@ net();
 /* ========= UI builders ========= */
 const acc = (title, body, open = false) => `<div class="acc ${open ? 'open' : ''}"><button type="button" class="acc-h">${title}</button><div class="acc-b">${body}</div></div>`;
 const ul = a => '<ul>' + a.map(x => `<li>${x}</li>`).join('') + '</ul>';
-const card = item => `<article class="card"><div class="card-top"><h3>${item.title}</h3><span class="tag">${item.type}</span></div>${item.html}
+const card = item => `<article class="card"><div class="card-top"><h3>${esc(item.title)}</h3><span class="tag">${item.type}</span></div>${item.html}
   <div class="actions"><button class="btn ghost" data-print>Print</button><button class="btn" data-save>Save to library</button></div></article>`;
 
 /* =====================================================
    BACKEND BRIDGE
-   Each builder below returns {type, title, html}.
-   Replace its body with a fetch to your teammate's API, e.g.:
-     const r = await fetch('/api/generate/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d)});
-     return r.json();
+   The Lesson Planner is backed by the real API (Stage 2B.3,
+   POST /api/generate/). lessonFromApi() adapts the backend
+   lesson contract to the structured shape used by the local
+   renderer and the offline library, so saved lessons keep
+   working offline with the existing library code.
+   Quiz / Multigrade / Studio keep their local builders below.
    ===================================================== */
-async function buildPlan(d) {
-  const t = esc(d.topic), m = +d.duration;
-  const mins = f => Math.max(5, Math.round(m * f));
+function lessonStatus(raw) {
+  const t = String(raw || '').toLowerCase();
+  if (t.includes('verif')) return 'verified';
+  if (t.includes('correct')) return 'correction';
+  return 'review';
+}
+
+function lessonFromApi(res) {
+  const dur = Number(res.duration);
   const l = {
-    subject: d.subject, grade: d.grade, topic: d.topic, duration: m, status: 'review',
-    objectives: [
-      `Explain the main idea of ${d.topic} in simple words.`,
-      `Give two examples of ${d.topic} from daily life.`,
-      `Solve or complete a short task about ${d.topic} correctly.`
-    ],
-    methodologies: ['Direct instruction with the blackboard', 'Peer learning in mixed pairs', 'Question-and-answer discussion', 'Learning with local, low-cost materials'],
-    activities: [
-      { name: 'Hook', minutes: mins(.1), desc: `Open with a real-life question or object linked to ${d.topic}.` },
-      { name: 'Direct teaching', minutes: mins(.3), desc: `Explain ${d.topic} step by step using the board and local examples.` },
-      { name: 'Guided practice', minutes: mins(.3), desc: 'Pupils work in pairs on short tasks while you circulate.' },
-      { name: 'Independent task', minutes: mins(.2), desc: `Each pupil completes an individual exercise on ${d.topic}.` },
-      { name: 'Review and exit ticket', minutes: mins(.1), desc: 'Three pupils summarise; collect one-line answers as they leave.' }
-    ],
-    assessment: [`What is ${d.topic}?`, `Give one example of ${d.topic} you have seen.`, `Why is ${d.topic} useful?`],
-    explanation: `${t} is something we can see, name and try in our daily life. Start from what pupils already know, connect it to local examples, and build understanding step by step before asking pupils to work alone.`,
-    exercises: {
-      mcq: [
-        { q: `Which statement about ${d.topic} is correct?`, options: [`A clear example of ${d.topic} from daily life`, `${d.topic} only exists in books`, `${d.topic} cannot be learned`, `${d.topic} has nothing to do with ${d.subject}`] },
-        { q: `Where are pupils most likely to notice ${d.topic}?`, options: ['In the world around them', 'Only on television', 'Nowhere at all', 'Only in the teacher’s book'] }
-      ],
-      tf: [
-        { q: `We can find examples of ${d.topic} around us.` },
-        { q: `Learning ${d.topic} needs expensive materials.` }
-      ],
-      short: [
-        { q: `Define ${d.topic} in your own words.` },
-        { q: `Give one example of ${d.topic} and explain why it is useful.` }
-      ]
-    }
+    subject: res.subject || '',
+    grade: res.grade || '',
+    grades: Array.isArray(res.grades) && res.grades.length ? res.grades : [res.grade || ''],
+    topic: res.topic || '',
+    duration: res.duration != null && res.duration !== '' && Number.isFinite(dur) && dur > 0 ? dur : 45,
+    status: lessonStatus(res.status),
+    objectives: Array.isArray(res.objectives) ? res.objectives : [],
+    methodologies: Array.isArray(res.methodologies) ? res.methodologies : [],
+    activities: (Array.isArray(res.activities) ? res.activities : []).map(a => ({
+      name: a && a.name != null ? a.name : '',
+      minutes: a && a.minutes != null ? a.minutes : 0,
+      desc: a && a.description != null ? a.description : ''
+    })),
+    assessment: Array.isArray(res.assessment) ? res.assessment : [],
+    explanation: res.simple_explanation || '',
+    lessonPlan: res.lesson_plan || '',
+    exercises: (Array.isArray(res.exercises) ? res.exercises : []).map(e => ({
+      question: e && e.question != null ? e.question : '',
+      answer: e && e.answer != null ? e.answer : ''
+    })),
+    language: res.language || '',
+    level: res.level || '',
+    questionTypes: Array.isArray(res.question_types) ? res.question_types : [],
+    backendId: res.id
   };
-  return { type: 'Lesson plan', title: `${esc(d.subject)}: ${t} (${esc(d.grade)})`, structured: l, html: buildLessonBody(l) };
+  return {
+    type: 'Lesson plan',
+    title: res.title || `${l.subject}: ${l.topic} (${l.grade})`,
+    structured: l,
+    html: buildLessonBody(l),
+    backendId: res.id,
+    api: true
+  };
 }
 
 async function buildQuiz(d, form) {
@@ -502,7 +655,72 @@ async function run(formId, outId, builder) {
     btn.disabled = false;
   });
 }
-run('f-planner', 'out-planner', buildPlan);
+/* =====================================================
+   PLANNER → POST /api/generate/ (Stage 2B.3)
+   Only the planner talks to the backend; Quiz/Multigrade/
+   Studio keep their offline builders via run() above.
+   ===================================================== */
+function plannerErrorHtml(err) {
+  const msg = esc(err && err.message ? err.message : 'Something went wrong.');
+  let hint = '';
+  if (err && err.network) hint = 'Check your connection. Saved materials still work offline.';
+  else if (err && err.status === 400) hint = 'Check the details above and try again.';
+  else if (err && err.status === 429) hint = 'You have generated many lessons recently. Please wait a while and try again.';
+  return `<div class="card empty"><strong>Could not generate the lesson plan.</strong><p>${msg}</p>${hint ? `<p class="hint">${hint}</p>` : ''}</div>`;
+}
+
+function runPlanner() {
+  const form = $('#f-planner');
+  if (!form) return;
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (form.dataset.busy === '1') return;      // prevent duplicate submits
+    if (!validateForm(form)) return;
+    const out = $('#out-planner'), btn = $('button[type=submit]', form);
+
+    // Metadata-gated: never generate with invented country/grade data.
+    if (form.dataset.needsMeta === '1' && !META.loaded) {
+      out.innerHTML = '';
+      return toast(META.failed
+        ? 'Course metadata is unavailable. Reconnect once, then try again.'
+        : 'Course metadata is still loading — try again in a moment.', 'err');
+    }
+
+    const d = Object.fromEntries(new FormData(form));
+    const payload = {
+      country: d.country,
+      subject: d.subject,
+      grade: d.grade,
+      topic: (d.topic || '').trim(),
+      language: d.language,
+      duration: Number(d.duration)
+    };
+
+    form.dataset.busy = '1';
+    btn.disabled = true;
+    out.innerHTML = '<div class="loader"><span></span><span></span><span></span></div>';
+    try {
+      const res = await api('/api/generate/', { method: 'POST', body: payload });
+      const item = lessonFromApi(res);
+      last['out-planner'] = item;
+      out.innerHTML = renderLessonResult(item, { inline: true });
+      toast('Lesson plan generated', 'ok');
+      // Invalidate dashboard cache so new lesson appears in counts + table
+      dashCache.lessons = null; dashCache.records = null;
+    } catch (err) {
+      out.innerHTML = plannerErrorHtml(err);
+      toast(err && err.message ? err.message : 'Could not generate the lesson plan', 'err');
+      if (err && err.status === 401) {
+        clearAuthState();
+        showAuthScreen('login');
+      }
+    } finally {
+      form.dataset.busy = '';
+      btn.disabled = false;
+    }
+  });
+}
+runPlanner();
 run('f-quiz', 'out-quiz', buildQuiz);
 run('f-multi', 'out-multi', buildMulti);
 run('f-studio', 'out-studio', buildStudio);
@@ -560,7 +778,7 @@ document.addEventListener('click', e => {
 function renderLib() {
   const q = $('#lib-search').value.toLowerCase();
   const list = lib.filter(i => i.owner === user.id && i.title.toLowerCase().includes(q));
-  $('#lib-list').innerHTML = list.length ? list.map(i => `<div class="card"><div class="card-top"><h3>${i.title}</h3><span class="status st-${i.status}">${STATUS[i.status]}</span></div>
+  $('#lib-list').innerHTML = list.length ? list.map(i => `<div class="card"><div class="card-top"><h3>${esc(i.title)}</h3><span class="status st-${i.status}">${STATUS[i.status]}</span></div>
     <div class="hint">${i.type} · saved ${i.date} · available offline</div>
     ${trustBar(i)}
     ${acc('Open material', i.html)}${i.note ? `<div class="note"><strong>Reviewer note:</strong> ${esc(i.note)}</div>` : ''}
@@ -578,7 +796,7 @@ function renderVer() {
     const rows = secList(i).map((s, k) => `<div class="rate-row"><span>${s}</span><div>
       <button type="button" class="rate r-ok ${ch[k] === 'ok' ? 'on' : ''}" data-rate data-id="${i.id}" data-sec="${k}" data-val="ok">Correct</button>
       <button type="button" class="rate r-bad ${ch[k] === 'bad' ? 'on' : ''}" data-rate data-id="${i.id}" data-sec="${k}" data-val="bad">Wrong</button></div></div>`).join('');
-    return `<div class="card"><div class="card-top"><h3>${i.title}</h3><span class="status st-${i.status}">${STATUS[i.status]}</span></div>
+    return `<div class="card"><div class="card-top"><h3>${esc(i.title)}</h3><span class="status st-${i.status}">${STATUS[i.status]}</span></div>
       <div class="hint">By ${esc(i.ownerName || 'Unknown')} · ${i.type} · ${i.date}</div>
       ${trustBar(i)}
       ${acc('Preview material', i.html)}
@@ -635,7 +853,11 @@ document.addEventListener('click', e => {
   const sv = t.closest('[data-save]');
   if (sv) {
     const item = last[sv.closest('[id^=out-]')?.id] || currentItem; if (!item) return;
-    lib.unshift({ id: Date.now(), owner: user.id, ownerName: user.name, type: item.type, title: item.title, html: item.html, structured: item.structured || null, status: 'review', note: '', date: new Date().toLocaleDateString() });
+    // API lessons keep their server id so the same plan is not saved twice.
+    if (item.backendId != null && lib.some(i => i.owner === user.id && i.backendId === item.backendId)) {
+      return toast('This lesson is already in your library', 'warn');
+    }
+    lib.unshift({ id: Date.now(), backendId: item.backendId != null ? item.backendId : null, owner: user.id, ownerName: user.name, type: item.type, title: item.title, html: item.html, structured: item.structured || null, status: 'review', note: '', date: new Date().toLocaleDateString() });
     saveLib(); return toast('Saved to offline library', 'ok');
   }
   if (t.closest('[data-print]')) return window.print();
@@ -767,18 +989,14 @@ function startAppUI() {
   document.body.classList.remove('show-landing');
   $('#auth').classList.add('hide');
   records = store.get('tb_records_' + user.id, []);
-  $('.avatar').textContent = (user.name || 'T')[0].toUpperCase();
-  if ($('#top-user-name')) $('#top-user-name').textContent = user.name;
+  applyProfileUI();
   // Role-gated navigation. role is null while offline (fail-closed: inspector
   // features hidden until the server re-verified the role).
   $$('[data-role]').forEach(b => b.classList.toggle('hide', b.dataset.role !== user.role));
-  $('#acc-info').innerHTML =
-    `<div class="acc-row"><span>Name</span><b>${esc(user.full_name || user.name)}</b></div>
-     <div class="acc-row"><span>Username</span><b>${esc(user.username || '—')}</b></div>
-     <div class="acc-row"><span>Email</span><b>${esc(user.email || '—')}</b></div>
-     <div class="acc-row"><span>Role</span><b>${user.role === 'inspector' ? 'Inspector' : 'Teacher'}</b></div>`;
   updateBadge();
-  go('dashboard');
+  // Restore the last active view on refresh; default to dashboard on first login.
+  const lastView = sessionStorage.getItem('tb_last_view') || 'dashboard';
+  go(lastView);
   // Course metadata powers the authenticated lesson tools; load it only once
   // a verified session exists (never on the public landing page).
   initMeta();
@@ -847,7 +1065,29 @@ function initLanding() {
 initLanding();
 
 $('.avatar').onclick = () => go('account');
-if ($('#profile-pill')) $('#profile-pill').onclick = () => go('account');
+if ($('#profile-pill')) {
+  $('#profile-pill').onclick = e => {
+    e.stopPropagation();
+    const dd = $('#prof-dropdown');
+    if (!dd) return go('account');
+    const willOpen = dd.classList.contains('hide');
+    dd.classList.toggle('hide', !willOpen);
+    $('#profile-pill').setAttribute('aria-expanded', String(willOpen));
+  };
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#profile-pill') && !e.target.closest('#prof-dropdown')) {
+    if ($('#prof-dropdown')) $('#prof-dropdown').classList.add('hide');
+    if ($('#profile-pill')) $('#profile-pill').setAttribute('aria-expanded', 'false');
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#prof-dropdown') && !$('#prof-dropdown').classList.contains('hide')) {
+    $('#prof-dropdown').classList.add('hide');
+    $('#profile-pill').setAttribute('aria-expanded', 'false');
+  }
+});
+if ($('#dropdown-logout')) $('#dropdown-logout').onclick = () => { clearAuthState(); location.reload(); };
 /* ========= notifications (real user data only) ========= */
 function getReadNotifIds() {
   return user ? store.get('tb_read_notifs_' + user.id, []) : [];
@@ -994,7 +1234,10 @@ if ($('#dash-search')) {
   });
 }
 if ($('#dash-period')) {
-  $('#dash-period').addEventListener('change', () => renderDashboard());
+  $('#dash-period').addEventListener('change', () => {
+    dashCache.lessons = null; dashCache.records = null;
+    renderDashboard();
+  });
 }
 $('#logout').onclick = () => { clearAuthState(); location.reload(); };
 
@@ -1136,30 +1379,52 @@ function dashStat(value, label, icon, cls, target) {
   </button>`;
 }
 
+/* =====================================================
+   DASHBOARD LIVE DATA (fetched from backend)
+   ===================================================== */
+const dashCache = { lessons: null, records: null, loading: false };
+
+async function loadDashboardData(force = false) {
+  if (dashCache.loading) return;
+  if (!force && dashCache.lessons !== null) return;
+  dashCache.loading = true;
+  try {
+    const [lessonsRes, recordsRes] = await Promise.all([
+      api('/api/lessons/?page_size=100'),
+      api('/api/student-records/?page_size=100')
+    ]);
+    dashCache.lessons = lessonsRes.results || [];
+    dashCache.records = recordsRes.results || [];
+  } catch (e) {
+    // Network failure — keep whatever was cached, charts show stale data
+    if (dashCache.lessons === null) { dashCache.lessons = []; dashCache.records = []; }
+  } finally {
+    dashCache.loading = false;
+  }
+}
+
 function renderDashboard() {
   if (!user) return;
-  const myLib = lib.filter(i => i.owner === user.id);
-  const totalLessons = myLib.length;
-  const verified = myLib.filter(i => i.status === 'verified').length;
-  const underReview = myLib.filter(i => i.status === 'review').length;
-  const recs = records.length;
-  const hasDemo = totalLessons === 0;
-  const allLessons = hasDemo ? DEMO_LESSONS : myLib.slice(0, 5).map(i => {
-    const subj = i.title.includes(':') ? i.title.split(':')[0] : i.type;
-    const gr = (i.title.match(/\((Grade [^)]+)\)/) || [, ''])[1];
-    return { id: i.id, title: i.title, subject: subj, grade: gr || '—', date: i.date, status: i.status };
-  });
-  const q = ($('#dash-search')?.value || '').trim().toLowerCase();
-  const lessons = q
-    ? allLessons.filter(l => l.title.toLowerCase().includes(q) || l.subject.toLowerCase().includes(q) || l.grade.toLowerCase().includes(q))
-    : allLessons;
 
-  // When no real data exists, fall back to clearly-labelled demo numbers
-  const S = hasDemo
-    ? { total: DEMO_LESSONS.length, ver: DEMO_LESSONS.filter(l => l.status === 'verified').length, rev: DEMO_LESSONS.filter(l => l.status === 'review').length, rec: 24 }
-    : { total: totalLessons, ver: verified, rev: underReview, rec: recs };
+  // Show skeleton while data loads, then re-render when ready
+  if (dashCache.lessons === null) {
+    loadDashboardData().then(() => renderDashboard());
+    // Show welcome + skeleton placeholders immediately
+    _renderDashboardWelcome();
+    $$('#dash-stats,#dash-charts,#dash-recent,#dash-overview').forEach(el => {
+      if (el) el.innerHTML = '<div class="loader" style="justify-content:flex-start;padding:20px 0"><span></span><span></span><span></span></div>';
+    });
+    return;
+  }
 
-  $('#dash-welcome').innerHTML = `
+  _renderDashboardWelcome();
+  _renderDashboardBody();
+}
+
+function _renderDashboardWelcome() {
+  const el = $('#dash-welcome');
+  if (!el) return;
+  el.innerHTML = `
     <div class="welcome-inner">
       <div class="welcome-left">
         <h2 class="welcome-name">Welcome back, ${esc(user.name)}!</h2>
@@ -1180,60 +1445,19 @@ function renderDashboard() {
         <div class="welcome-quote">Better Education<br>A Brighter Future</div>
       </div>
     </div>`;
+}
 
-  // Overview progress bars & Analytics Charts (computed before stats so charts render cleanly above KPI cards)
-  const period = $('#dash-period')?.value || 'month';
-  const thirtyDaysAgo = Date.now() - 30 * 86400000;
-  const scopedRecords = period === 'month'
-    ? records.filter(r => !r.id || r.id >= thirtyDaysAgo)
-    : records;
-  const activeRecords = scopedRecords.length ? scopedRecords : records;
+function _renderDashboardBody() {
+  const apiLessons = dashCache.lessons || [];
+  const apiRecords = dashCache.records || [];
 
-  const subjects = ['Mathematics', 'Science', 'Language', 'Social Studies', 'Health', 'Art'];
-  const pctSource = hasDemo
-    ? { Mathematics: 72, Science: 65, Language: 81, 'Social Studies': 58, Health: 70, Art: 90 }
-    : Object.fromEntries(subjects.map(s => [s, Math.round((activeRecords.filter(r => r.subject === s).reduce((a, r) => a + r.score, 0) || 0) / (activeRecords.filter(r => r.subject === s).length || 1))]));
+  const totalLessons = apiLessons.length;
+  const verified = apiLessons.filter(l => l.status === 'Verified correct').length;
+  const underReview = apiLessons.filter(l => l.status === 'Under review').length;
+  const totalRecords = apiRecords.length;
+  const hasData = totalLessons > 0;
 
-  const shortLabels = subjects.map(s => SHORT_SUBJ[s] || s);
-  const subjScores = subjects.map(s => pctSource[s] || 0);
-  const subjColors = subjects.map(s => (SUBJECT_META[s] && SUBJECT_META[s].fg) || '#38bdf8');
-  const trendLabels = activeRecords.length >= 2
-    ? activeRecords.slice(0, 6).reverse().map((r, i) => r.student.slice(0, 5) || `R${i + 1}`)
-    : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const trendValues = activeRecords.length >= 2
-    ? activeRecords.slice(0, 6).reverse().map(r => r.score)
-    : (hasDemo ? [64, 70, 68, 76, 82, 86] : subjScores);
-  const comboCounts = hasDemo
-    ? [3, 2, 2, 1, 2, 1]
-    : subjects.map(s => myLib.filter(i => i.title.startsWith(s)).length + activeRecords.filter(r => r.subject === s).length);
-
-  if ($('#dash-charts')) {
-    $('#dash-charts').innerHTML = `
-      <div class="card chart-card">
-        <div class="dash-card-head">
-          <h3><span class="dash-hicon dash-hicon-blue" aria-hidden="true">${DASH_ICONS.doc}</span> Progress Chart</h3>
-          <div class="chart-legend"><span class="cl-item"><i class="cl-dot" style="background:#38bdf8"></i>Score Trend</span></div>
-        </div>
-        ${buildTrendChartSvg(trendLabels, trendValues)}
-      </div>
-      <div class="card chart-card">
-        <div class="dash-card-head">
-          <h3><span class="dash-hicon dash-hicon-teal" aria-hidden="true">${DASH_ICONS.book}</span> Subject Bar Chart</h3>
-          <div class="chart-legend"><span class="cl-item"><i class="cl-sq" style="background:#4ade80"></i>Subject %</span></div>
-        </div>
-        ${buildBarChartSvg(shortLabels, subjScores, subjColors)}
-      </div>
-      <div class="card chart-card">
-        <div class="dash-card-head">
-          <h3><span class="dash-hicon dash-hicon-blue" aria-hidden="true">${DASH_ICONS.users}</span> Combining Chart</h3>
-          <div class="chart-legend">
-            <span class="cl-item"><i class="cl-sq" style="background:#2563eb"></i>Activity</span>
-            <span class="cl-item"><i class="cl-dot" style="background:#f59e0b"></i>Score %</span>
-          </div>
-        </div>
-        ${buildComboChartSvg(shortLabels, comboCounts, subjScores)}
-      </div>`;
-  }
+  const S = { total: totalLessons, ver: verified, rev: underReview, rec: totalRecords };
 
   const isInspector = user.role === 'inspector';
   $('#dash-stats').innerHTML =
@@ -1270,25 +1494,78 @@ function renderDashboard() {
       </button>
     </div>`;
 
-  const rows = lessons.length
-    ? lessons.map(l => `
-      <tr>
-        <td><div class="lt-title-cell"><span class="lt-doc-icon" aria-hidden="true">${DASH_ICONS.doc}</span><span class="lt-title">${esc(l.title)}</span></div></td>
-        <td class="lt-sub">${esc(l.subject)}</td>
-        <td>${esc(l.grade)}</td>
-        <td>${esc(l.date)}</td>
-        <td><span class="status st-${l.status}">${STATUS[l.status]}</span></td>
-        <td><button type="button" class="lt-view-btn" data-view-lesson="${hasDemo ? 'demo:' + l.id : 'lib:' + l.id}">${DASH_ICONS.eye} View</button></td>
-      </tr>`).join('')
-    : `<tr><td colspan="6" class="empty">No lessons match “${esc(q)}”.</td></tr>`;
+  // --- Recent lessons table (from API) ---
+  const q = ($('#dash-search')?.value || '').trim().toLowerCase();
+  const recentRaw = apiLessons.slice(0, 10);
+  const recentFiltered = q
+    ? recentRaw.filter(l => [l.topic, l.subject, l.grade].join(' ').toLowerCase().includes(q))
+    : recentRaw;
+  const rows = recentFiltered.length
+    ? recentFiltered.map(l => {
+        const statusKey = l.status === 'Verified correct' ? 'verified' : l.status === 'Needs correction' ? 'correction' : 'review';
+        const dateStr = l.created_at ? new Date(l.created_at).toLocaleDateString('en-GB') : '—';
+        return `<tr>
+          <td><div class="lt-title-cell"><span class="lt-doc-icon" aria-hidden="true">${DASH_ICONS.doc}</span><span class="lt-title">${esc(l.topic)}</span></div></td>
+          <td class="lt-sub">${esc(l.subject)}</td>
+          <td>${esc(l.grade)}</td>
+          <td>${esc(dateStr)}</td>
+          <td><span class="status st-${statusKey}">${esc(l.status)}</span></td>
+          <td><button type="button" class="lt-view-btn" data-view-api-lesson="${l.id}">${DASH_ICONS.eye} View</button></td>
+        </tr>`;
+      }).join('')
+    : `<tr><td colspan="6" class="empty">${q ? `No lessons match "${esc(q)}".` : 'No lessons yet. Generate your first lesson!'}</td></tr>`;
 
   $('#dash-recent').innerHTML = `
     <div class="table-wrap">
       <table class="lt">
-        <thead><tr><th>Title</th><th>Subject</th><th>Grade</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th>Topic</th><th>Subject</th><th>Grade</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+
+  // --- Subject overview bars (from real student records) ---
+  const subjects = ['Mathematics', 'Science', 'Language', 'Social Studies', 'Health', 'Art'];
+  const pctSource = Object.fromEntries(subjects.map(s => {
+    const subRecs = apiRecords.filter(r => r.subject === s);
+    if (!subRecs.length) return [s, 0];
+    const avg = subRecs.reduce((a, r) => a + Number(r.score), 0) / subRecs.length;
+    return [s, Math.round(avg)];
+  }));
+  const shortLabels = subjects.map(s => SHORT_SUBJ[s] || s);
+  const subjScores = subjects.map(s => pctSource[s] || 0);
+  const subjColors = subjects.map(s => (SUBJECT_META[s] && SUBJECT_META[s].fg) || '#38bdf8');
+  const trendRecs = [...apiRecords].sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).slice(-6);
+  const trendLabels = trendRecs.length >= 2 ? trendRecs.map(r => (r.student || '').slice(0, 5) || '—') : subjects.map(s => SHORT_SUBJ[s] || s);
+  const trendValues = trendRecs.length >= 2 ? trendRecs.map(r => Number(r.score)) : subjScores;
+  const comboCounts = subjects.map(s => apiLessons.filter(l => l.subject === s).length);
+
+  if ($('#dash-charts')) {
+    $('#dash-charts').innerHTML = `
+      <div class="card chart-card">
+        <div class="dash-card-head">
+          <h3><span class="dash-hicon dash-hicon-blue" aria-hidden="true">${DASH_ICONS.doc}</span> Score Trend</h3>
+          <div class="chart-legend"><span class="cl-item"><i class="cl-dot" style="background:#38bdf8"></i>Student scores</span></div>
+        </div>
+        ${buildTrendChartSvg(trendLabels, trendValues)}
+      </div>
+      <div class="card chart-card">
+        <div class="dash-card-head">
+          <h3><span class="dash-hicon dash-hicon-teal" aria-hidden="true">${DASH_ICONS.book}</span> Subject Averages</h3>
+          <div class="chart-legend"><span class="cl-item"><i class="cl-sq" style="background:#4ade80"></i>Avg score %</span></div>
+        </div>
+        ${buildBarChartSvg(shortLabels, subjScores, subjColors)}
+      </div>
+      <div class="card chart-card">
+        <div class="dash-card-head">
+          <h3><span class="dash-hicon dash-hicon-blue" aria-hidden="true">${DASH_ICONS.users}</span> Lessons per Subject</h3>
+          <div class="chart-legend">
+            <span class="cl-item"><i class="cl-sq" style="background:#2563eb"></i>Lessons</span>
+            <span class="cl-item"><i class="cl-dot" style="background:#f59e0b"></i>Score %</span>
+          </div>
+        </div>
+        ${buildComboChartSvg(shortLabels, comboCounts, subjScores)}
+      </div>`;
+  }
 
   $('#dash-overview').innerHTML = subjects.map(s => {
     const p = pctSource[s] || 0;
@@ -1297,7 +1574,7 @@ function renderDashboard() {
       <span class="ov-icon" style="background:${meta.bg};color:${meta.fg}" aria-hidden="true">${meta.icon}</span>
       <span class="ov-label">${s}</span>
       <div class="ov-track"><div class="ov-bar ${meta.cls}" style="width:${p}%"></div></div>
-      <span class="ov-pct">${p}%</span>
+      <span class="ov-pct">${p ? p + '%' : '—'}</span>
     </div>`;
   }).join('');
 
@@ -1318,6 +1595,15 @@ function viewLessonFromLib(id) {
   const item = lib.find(i => i.id == id);
   if (!item) { toast('Open from the Offline Library', 'warn'); return go('library'); }
   showLesson(item);
+}
+
+async function viewApiLesson(id) {
+  try {
+    const res = await api(`/api/lessons/${id}/`);
+    showLesson(lessonFromApi(res));
+  } catch (e) {
+    toast('Could not load lesson.', 'err');
+  }
 }
 
 /* Build a demo lesson (visual development only) from a dashboard demo row */
@@ -1365,10 +1651,17 @@ let currentItem = null;
 function buildLessonBody(l) {
   // Build the legacy .html from structured data (used for library save backward-compat)
   const m = l.duration;
-  return acc('Learning objectives', ul(l.objectives), true) +
-    acc('Teaching methodologies', ul(l.methodologies)) +
-    acc(`Classroom activities (${m} min)`, l.activities.map(a => `<div class="step"><b>${a.minutes} min</b><div><strong>${a.name}</strong><br>${a.desc}</div></div>`).join('')) +
-    acc('Assessment questions', '<ol>' + l.assessment.map(q => `<li>${q}</li>`).join('') + '</ol>');
+  const flat = Array.isArray(l.exercises) ? l.exercises : null;
+  const exercisesHtml = flat
+    ? (flat.length ? '<ol>' + flat.map(q => `<li><strong>${esc(q.question || '')}</strong><br>${esc(q.answer || '')}</li>`).join('') + '</ol>' : '')
+    : '';
+  return acc('Learning objectives', ul(l.objectives.map(esc)), true) +
+    acc('Teaching methodologies', ul(l.methodologies.map(esc))) +
+    acc(`Classroom activities (${m} min)`, l.activities.map(a => `<div class="step"><b>${esc(a.minutes)} min</b><div><strong>${esc(a.name)}</strong><br>${esc(a.desc)}</div></div>`).join('')) +
+    acc('Assessment questions', '<ol>' + l.assessment.map(q => `<li>${esc(q)}</li>`).join('') + '</ol>') +
+    (l.explanation ? acc('Simple explanation', `<p>${esc(l.explanation)}</p>`) : '') +
+    (l.lessonPlan ? acc('Full lesson plan', `<p>${esc(l.lessonPlan)}</p>`) : '') +
+    (exercisesHtml ? acc('Exercises &amp; answers', exercisesHtml) : '');
 }
 
 function renderLessonResult(item, opts = {}) {
@@ -1383,7 +1676,8 @@ function renderLessonResult(item, opts = {}) {
     </div>`).join('');
 
   const letters = ['A', 'B', 'C', 'D', 'E'];
-  const mcqHtml = (l.exercises.mcq || []).map((q, i) => `
+  const ex = l.exercises || {};
+  const mcqHtml = (ex.mcq || []).map((q, i) => `
     <div class="lq lq-mcq">
       <div class="lq-badge lq-badge--mcq">MCQ</div>
       <p class="lq-text"><strong>${i + 1}.</strong> ${esc(q.q)}</p>
@@ -1392,20 +1686,32 @@ function renderLessonResult(item, opts = {}) {
       </div>
     </div>`).join('');
 
-  const tfHtml = (l.exercises.tf || []).map((q, i) => `
+  const tfHtml = (ex.tf || []).map((q, i) => `
     <div class="lq lq-tf">
       <div class="lq-badge lq-badge--tf">T/F</div>
-      <p class="lq-text"><strong>${(l.exercises.mcq || []).length + i + 1}.</strong> ${esc(q.q)}</p>
+      <p class="lq-text"><strong>${(ex.mcq || []).length + i + 1}.</strong> ${esc(q.q)}</p>
       <div class="lopts lopts-inline"><span class="lopt lopt-chip">True</span><span class="lopt lopt-chip">False</span></div>
     </div>`).join('');
 
-  const shortHtml = (l.exercises.short || []).map((q, i) => `
+  const shortHtml = (ex.short || []).map((q, i) => `
     <div class="lq lq-short">
       <div class="lq-badge lq-badge--short">Short</div>
-      <p class="lq-text"><strong>${(l.exercises.mcq || []).length + (l.exercises.tf || []).length + i + 1}.</strong> ${esc(q.q)}</p>
+      <p class="lq-text"><strong>${(ex.mcq || []).length + (ex.tf || []).length + i + 1}.</strong> ${esc(q.q)}</p>
       <div><button class="btn ghost sm" data-reveal style="margin-top:8px">Show model answer</button></div>
       <div class="ans">Model answer: a correct answer mentions the key idea of ${esc(l.topic)} and one clear example.</div>
     </div>`).join('');
+
+  // Backend lessons return a flat list of {question, answer} pairs.
+  const flatEx = Array.isArray(l.exercises) ? l.exercises : null;
+  const flatHtml = flatEx ? flatEx.map((q, i) => `
+    <div class="lq lq-short">
+      <p class="lq-text"><strong>${i + 1}.</strong> ${esc(q.question || '')}</p>
+      <div><button class="btn ghost sm" data-reveal style="margin-top:8px">Show answer</button></div>
+      <div class="ans">Answer: ${esc(q.answer || '')}</div>
+    </div>`).join('') : '';
+  const hasExercises = flatEx
+    ? flatEx.length > 0
+    : !!((ex.mcq || []).length || (ex.tf || []).length || (ex.short || []).length);
 
   const speechText = `Lesson: ${l.topic}. Subject: ${l.subject}, ${l.grade}. Objectives: ${l.objectives.join('. ')}. ${l.explanation}`;
 
@@ -1453,19 +1759,26 @@ function renderLessonResult(item, opts = {}) {
           <ol class="lr-list">${l.assessment.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
         </section>
 
-        <section class="lr-section lr-explain">
+        ${l.explanation ? `<section class="lr-section lr-explain">
           <h3 class="lr-sec-title">Simple explanation</h3>
           <p class="lr-explain-text">${esc(l.explanation)}</p>
-        </section>
+        </section>` : ''}
+
+        ${l.lessonPlan ? `<section class="lr-section">
+          <h3 class="lr-sec-title">Full lesson plan</h3>
+          <p class="lr-explain-text">${esc(l.lessonPlan)}</p>
+        </section>` : ''}
 
         <section class="lr-section">
           <h3 class="lr-sec-title">Exercises &amp; quiz</h3>
-          <div class="lq-legend">
+          ${!hasExercises ? '<p class="empty">No exercises were generated.</p>'
+            : flatEx ? `<div class="lq-list">${flatHtml}</div>`
+            : `<div class="lq-legend">
             <span class="lq-badge lq-badge--mcq">MCQ</span> Multiple choice &nbsp;
             <span class="lq-badge lq-badge--tf">T/F</span> True / False &nbsp;
             <span class="lq-badge lq-badge--short">Short</span> Short answer
           </div>
-          <div class="lq-list">${mcqHtml}${tfHtml}${shortHtml}</div>
+          <div class="lq-list">${mcqHtml}${tfHtml}${shortHtml}</div>`}
         </section>
       </div>
     </div>`;
@@ -1496,10 +1809,15 @@ document.addEventListener('click', e => {
   navigator.clipboard?.writeText(text).then(() => toast('Copied to clipboard', 'ok')).catch(() => toast('Copy not supported', 'warn'));
 });
 
-// Dashboard quick actions, "back to dashboard", and lesson view buttons
+// Dashboard quick actions, "back to dashboard", lesson view, and API lesson view buttons
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) return go(g.dataset.go);
+
+  // Dashboard "View" button for backend lessons
+  const va = e.target.closest('[data-view-api-lesson]');
+  if (va) return viewApiLesson(+va.dataset.viewApiLesson);
+
   const v = e.target.closest('[data-view-lesson]');
   if (!v) return;
   const [kind, id] = v.dataset.viewLesson.split(':');
@@ -1510,3 +1828,155 @@ document.addEventListener('click', e => {
 /* Start the app (must run after all declarations above).
    Metadata is loaded later, only after a verified session is established. */
 boot();
+
+/* =====================================================
+   PROFILE MODULE
+   - Avatar stored locally (data-URL in tb_avatar_<id>)
+   - Name / email edits update the local session cache
+     (backend PATCH /api/users/me/ not yet implemented;
+      changes reflect in the UI immediately and persist
+      in localStorage only)
+   - Password change is local-only stub until a backend
+     change-password endpoint exists
+   ===================================================== */
+
+function getAvatarDataUrl() {
+  return user ? store.get('tb_avatar_' + user.id, null) : null;
+}
+function saveAvatarDataUrl(url) {
+  if (user) store.set('tb_avatar_' + user.id, url);
+}
+
+/** Push current user data to every profile UI element. */
+function applyProfileUI() {
+  if (!user) return;
+  const initials = (user.name || 'T')[0].toUpperCase();
+  const avatarUrl = getAvatarDataUrl();
+  const roleName = user.role === 'inspector' ? 'Inspector' : 'Teacher';
+
+  // Topbar pill
+  const topInitials = $('#topbar-avatar');
+  const topPhoto = $('#topbar-photo');
+  const topName = $('#top-user-name');
+  if (topInitials) topInitials.textContent = initials;
+  if (topName) topName.textContent = user.name;
+  if (topPhoto && avatarUrl) {
+    topPhoto.src = avatarUrl; topPhoto.classList.remove('hide');
+    if (topInitials) topInitials.classList.add('hide');
+  } else if (topPhoto) {
+    topPhoto.classList.add('hide');
+    if (topInitials) topInitials.classList.remove('hide');
+  }
+
+  // Profile dropdown
+  const ddInitials = $('#dropdown-initials');
+  const ddPhoto = $('#dropdown-photo');
+  if (ddInitials) ddInitials.textContent = initials;
+  if ($('#dropdown-name')) $('#dropdown-name').textContent = user.name;
+  if ($('#dropdown-email')) $('#dropdown-email').textContent = user.email || '—';
+  if ($('#dropdown-role')) $('#dropdown-role').textContent = roleName;
+  if (ddPhoto && avatarUrl) {
+    ddPhoto.src = avatarUrl; ddPhoto.classList.remove('hide');
+    if (ddInitials) ddInitials.classList.add('hide');
+  } else if (ddPhoto) {
+    ddPhoto.classList.add('hide');
+    if (ddInitials) ddInitials.classList.remove('hide');
+  }
+
+  // Account view
+  const profInitials = $('#prof-initials');
+  const profImg = $('#prof-img');
+  if (profInitials) profInitials.textContent = initials;
+  if (profImg && avatarUrl) {
+    profImg.src = avatarUrl; profImg.classList.remove('hide');
+    if (profInitials) profInitials.style.display = 'none';
+  } else if (profImg) {
+    profImg.classList.add('hide');
+    if (profInitials) profInitials.style.display = '';
+  }
+  if ($('#prof-display-name')) $('#prof-display-name').textContent = user.full_name || user.name;
+  if ($('#prof-display-email')) $('#prof-display-email').textContent = user.email || '—';
+  if ($('#prof-role-badge')) $('#prof-role-badge').textContent = roleName;
+
+  // Pre-fill edit fields
+  if ($('#prof-name-input')) $('#prof-name-input').value = user.full_name || '';
+  if ($('#prof-email-input')) $('#prof-email-input').value = user.email || '';
+}
+
+// Photo upload
+document.addEventListener('change', e => {
+  const inp = e.target.closest('#prof-photo-input');
+  if (!inp || !inp.files || !inp.files[0]) return;
+  const file = inp.files[0];
+  if (!file.type.startsWith('image/')) return toast('Please choose an image file.', 'err');
+  if (file.size > 5 * 1024 * 1024) return toast('Photo must be under 5 MB.', 'err');
+  const reader = new FileReader();
+  reader.onload = ev => {
+    saveAvatarDataUrl(ev.target.result);
+    applyProfileUI();
+    toast('Photo updated.', 'ok');
+  };
+  reader.readAsDataURL(file);
+});
+
+// Profile edit form — PATCH /api/me/ (persists to backend)
+if ($('#f-profile')) {
+  $('#f-profile').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    const name = (d.full_name || '').trim();
+    const email = (d.email || '').trim();
+    if (!name) return toast('Name cannot be empty.', 'err');
+    const btn = $('#prof-save-btn');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const updated = await api('/api/me/', { method: 'PATCH', body: { full_name: name, email } });
+      // Update local session from server response (never trust client-supplied role)
+      user.full_name = updated.full_name || name;
+      user.name = user.full_name || updated.username;
+      user.email = updated.email || email;
+      store.set('tb_session', user);
+      applyProfileUI();
+      toast('Profile updated.', 'ok');
+      // Stay on the Account view — do NOT navigate away
+    } catch (err) {
+      toast(err.message || 'Could not save profile.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save changes';
+    }
+  });
+}
+
+// Password change form — POST /api/auth/change-password/
+if ($('#f-password')) {
+  $('#f-password').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    if (!d.current_password) return toast('Enter your current password.', 'err');
+    if ((d.new_password || '').length < 8) return toast('New password must be at least 8 characters.', 'err');
+    if (d.new_password !== d.confirm_password) return toast('Passwords do not match.', 'err');
+    const btn = $('#pwd-save-btn');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      await api('/api/auth/change-password/', {
+        method: 'POST',
+        body: { current_password: d.current_password, new_password: d.new_password }
+      });
+      e.target.reset();
+      toast('Password changed. Please sign in again.', 'ok');
+      // Password change invalidates the session — sign out cleanly
+      setTimeout(() => { clearAuthState(); location.reload(); }, 2000);
+    } catch (err) {
+      const msg = (err.data && err.data.current_password)
+        ? err.data.current_password[0]
+        : (err.message || 'Could not change password.');
+      toast(msg, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Change password';
+    }
+  });
+}

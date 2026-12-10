@@ -168,6 +168,48 @@
         }
     }
 
+    function flagEmojiToIso(raw) {
+        if (!raw) return "";
+        var trimmed = String(raw).trim();
+        if (/^[A-Za-z]{2}$/.test(trimmed)) return trimmed.toLowerCase();
+        var chars = Array.from(trimmed);
+        var letters = "";
+        for (var i = 0; i < chars.length && letters.length < 2; i++) {
+            var cp = chars[i].codePointAt(0);
+            if (cp >= 0x1F1E6 && cp <= 0x1F1FF) {
+                letters += String.fromCharCode(65 + (cp - 0x1F1E6));
+            }
+        }
+        return letters.length === 2 ? letters.toLowerCase() : "";
+    }
+
+    function createFlagElement(iso) {
+        var img = document.createElement("img");
+        img.className = "yia-flag-svg";
+        img.src = "https://flagcdn.com/w40/" + iso + ".png";
+        img.srcset = "https://flagcdn.com/w80/" + iso + ".png 2x";
+        img.alt = iso.toUpperCase() + " flag";
+        img.loading = "lazy";
+        img.onerror = function () {
+            var upper = iso.toUpperCase();
+            if (FLAG_SVGS[upper]) {
+                var holder = document.createElement("span");
+                holder.innerHTML = FLAG_SVGS[upper];
+                if (img.parentNode && holder.firstChild) {
+                    img.parentNode.replaceChild(holder.firstChild, img);
+                }
+            } else {
+                var badge = document.createElement("span");
+                badge.className = "yia-flag-fallback";
+                badge.textContent = upper;
+                if (img.parentNode) {
+                    img.parentNode.replaceChild(badge, img);
+                }
+            }
+        };
+        return img;
+    }
+
     function initCountrySelect2(countrySelect, countryCodes, otherValue) {
         if (!window.django || !window.django.jQuery) return;
         var $ = window.django.jQuery;
@@ -190,9 +232,9 @@
                 return wrapper;
             }
 
-            var code = countryCodes[state.id];
-            if (code && FLAG_SVGS[code]) {
-                wrapper.innerHTML = FLAG_SVGS[code];
+            var iso = flagEmojiToIso(countryCodes[state.id]);
+            if (iso) {
+                wrapper.appendChild(createFlagElement(iso));
                 var labelSpan = document.createElement("span");
                 labelSpan.textContent = state.id;
                 wrapper.appendChild(labelSpan);

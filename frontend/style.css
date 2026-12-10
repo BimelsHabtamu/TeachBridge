@@ -3237,3 +3237,136 @@ body.logged-out .overlay {
     font-size: 24px;
   }
 }
+
+/* =====================================================
+   PROFILE / ACCOUNT STYLES
+   ===================================================== */
+/* Topbar: photo alongside avatar initial */
+.avatar-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+.topbar-photo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid var(--turq); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+
+/* Profile dropdown */
+.prof-dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; padding: 10px 0; min-width: 240px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.18); z-index: 60;
+}
+.notif-wrap { position: relative; }
+/* Profile dropdown is attached to the topbar, not inside notif-wrap */
+.topbar { position: relative; }
+.prof-dropdown { position: absolute; top: 100%; right: 0; }
+.prof-drop-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; }
+.prof-drop-avatar .avatar { width: 44px; height: 44px; font-size: 18px; }
+.prof-drop-avatar .topbar-photo { width: 44px; height: 44px; }
+.prof-drop-name { font-weight: 700; font-size: 14px; color: var(--navy); }
+.prof-drop-email { font-size: 12px; color: var(--mute); margin-top: 1px; word-break: break-all; }
+.prof-drop-divider { height: 1px; background: var(--line); margin: 4px 0; }
+.prof-drop-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 16px; background: none; border: 0; text-align: left;
+  font-size: 14px; color: var(--ink); cursor: pointer; transition: background .15s;
+}
+.prof-drop-item:hover { background: var(--sky-l); }
+.prof-drop-out { color: var(--bad); }
+.prof-drop-out:hover { background: #fee2e2; }
+[data-theme="dark"] .prof-dropdown { background: var(--card); }
+[data-theme="dark"] .prof-drop-name { color: #cfe6fb; }
+[data-theme="dark"] .prof-drop-item:hover { background: #173250; }
+[data-theme="dark"] .prof-drop-out:hover { background: #3b1a1a; }
+
+/* Account view profile card */
+.prof-card { display: flex; align-items: center; gap: 24px; padding: 28px; }
+.prof-avatar-wrap { position: relative; flex: none; }
+.prof-avatar-ring {
+  width: 88px; height: 88px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--sky), var(--turq));
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid var(--turq); overflow: hidden; position: relative;
+}
+.prof-initials { font-size: 32px; font-weight: 700; color: #fff; }
+.prof-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.prof-upload-btn {
+  position: absolute; bottom: 2px; right: 2px;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--turq); border: 2px solid var(--card);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; cursor: pointer; transition: background .2s;
+}
+.prof-upload-btn:hover { background: var(--sky); }
+.prof-identity { flex: 1; min-width: 0; }
+.prof-name { font-size: 20px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+.prof-email { font-size: 14px; color: var(--mute); margin-bottom: 8px; word-break: break-all; }
+.prof-role-badge {
+  display: inline-block; font-size: 12px; font-weight: 600;
+  padding: 3px 12px; border-radius: 99px;
+  background: var(--sky-l); color: var(--navy2);
+}
+.prof-section-title { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+.prof-hint { font-size: 12px; font-weight: 400; color: var(--mute); }
+[data-theme="dark"] .prof-name { color: #cfe6fb; }
+[data-theme="dark"] .prof-role-badge { background: #173250; color: #93c5fd; }
+@media (max-width: 540px) {
+  .prof-card { flex-direction: column; align-items: flex-start; gap: 16px; }
+}
+
+/* =====================================================
+   SEARCHABLE COUNTRY DROPDOWN
+   ===================================================== */
+.csearch-wrap { position: relative; width: 100%; margin-top: 4px; }
+
+.csearch-display {
+  width: 100%; padding: 10px 36px 10px 12px; border: 1px solid var(--line);
+  border-radius: 12px; background: #fff; color: var(--ink);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+  position: relative;
+}
+.csearch-display::after {
+  content: "▾"; position: absolute; right: 12px; top: 50%;
+  transform: translateY(-50%); pointer-events: none; color: var(--mute); font-size: 13px;
+}
+.csearch-display:hover, .csearch-display:focus {
+  border-color: var(--sky); box-shadow: 0 0 0 3px var(--sky-l); outline: none;
+}
+
+.csearch-panel {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.14); z-index: 200;
+  overflow: hidden; max-height: 320px; display: flex; flex-direction: column;
+}
+.csearch-panel.hide { display: none; }
+
+.csearch-search-wrap {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none;
+}
+.csearch-search-wrap svg { color: var(--mute); flex: none; }
+
+.csearch-input {
+  border: 0; outline: none; background: transparent;
+  font: inherit; font-size: 13px; color: var(--ink); flex: 1; width: 100%;
+}
+.csearch-input::placeholder { color: var(--mute); }
+
+.csearch-list { overflow-y: auto; flex: 1; padding: 4px 0; }
+
+.csearch-item {
+  display: block; width: 100%; padding: 9px 14px;
+  background: none; border: 0; text-align: left; font: inherit; font-size: 14px;
+  color: var(--ink); cursor: pointer; transition: background .12s;
+}
+.csearch-item:hover { background: var(--sky-l); }
+.csearch-item.selected { background: var(--sky-l); color: var(--navy); font-weight: 600; }
+.csearch-item.selected::after { content: " ✓"; color: var(--turq); }
+
+.csearch-empty { padding: 12px 14px; color: var(--mute); font-size: 13px; }
+
+/* Dark mode */
+[data-theme="dark"] .csearch-display { background: #0f1829; }
+[data-theme="dark"] .csearch-panel  { background: var(--card); }
+[data-theme="dark"] .csearch-item:hover { background: #173250; }
+[data-theme="dark"] .csearch-item.selected { background: #173250; color: #cfe6fb; }
+[data-theme="dark"] .csearch-input { color: var(--ink); }

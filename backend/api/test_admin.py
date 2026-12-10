@@ -57,6 +57,8 @@ class LessonPackAdminFormTests(TestCase):
         self.assertContains(response, 'name="custom_language"')
         self.assertContains(response, "api/js/lessonpack_admin.js")
         self.assertContains(response, "api/css/lessonpack_admin.css")
+        self.assertContains(response, "&quot;Algeria&quot;: &quot;dz&quot;")
+        self.assertContains(response, "&quot;Kenya&quot;: &quot;ke&quot;")
 
     def test_field_order_places_custom_fields_after_dropdowns(self):
         from django.contrib.admin.sites import AdminSite
@@ -159,7 +161,8 @@ class LessonPackAdminFormTests(TestCase):
         )
         changelist_resp = self.client.get(reverse("admin:api_lessonpack_changelist"))
         self.assertEqual(changelist_resp.status_code, 200)
-        self.assertContains(changelist_resp, "🇰🇪 Kenya")
+        self.assertContains(changelist_resp, "https://flagcdn.com/w40/ke.png")
+        self.assertContains(changelist_resp, "Kenya")
 
         change_resp = self.client.get(reverse("admin:api_lessonpack_change", args=[lesson.pk]))
         self.assertEqual(change_resp.status_code, 200)

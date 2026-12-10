@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    ChangePasswordView,
     GenerateLessonView,
     LessonListView,
     MetaView,
@@ -16,6 +17,7 @@ from .views import (
 urlpatterns = [
     # --- Auth ---
     path("auth/register/", TeacherRegisterView.as_view(), name="teacher-register"),
+    path("auth/change-password/", ChangePasswordView.as_view(), name="change-password"),
 
     # --- Identity ---
     path("me/", MeView.as_view(), name="me"),

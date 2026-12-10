@@ -1,7 +1,7 @@
 from django.contrib.auth.models import Group, User
 from rest_framework import serializers
 
-from .countries import COUNTRY_NAMES, SUPPORTED_LANGUAGES, get_grades_for_country
+from .countries import COUNTRY_NAMES, FIXED_GRADES, SUPPORTED_LANGUAGES
 from .models import LessonPack, LessonStatus, Review, StudentRecord
 
 
@@ -97,11 +97,10 @@ class LessonGenerateInputSerializer(serializers.Serializer):
         grade = data.get("grade", "")
         language = data.get("language", "")
 
-        # Validate grade belongs to the selected country
-        valid_grades = get_grades_for_country(country)
-        if valid_grades and grade not in valid_grades:
+        # Validate grade is in the fixed Grade 1–12 list
+        if grade not in FIXED_GRADES:
             raise serializers.ValidationError(
-                {"grade": f"'{grade}' is not a valid grade for {country}."}
+                {"grade": f"'{grade}' is not a valid grade. Use Grade 1 through Grade 12."}
             )
 
         return data
@@ -357,3 +356,30 @@ class MeSerializer(serializers.ModelSerializer):
         if obj.groups.filter(name="Teacher").exists():
             return "teacher"
         return ""
+
+
+# ---------------------------------------------------------------------------
+# Profile update — PATCH /api/me/
+# ---------------------------------------------------------------------------
+
+class MeUpdateSerializer(serializers.Serializer):
+    """Validates profile updates (name + email only). Role is never client-settable."""
+
+    full_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+
+    def validate_email(self, value):
+        value = value.strip()
+        request = self.context.get("request")
+        if value and request and User.objects.filter(email=value).exclude(pk=request.user.pk).exists():
+            raise serializers.ValidationError("That email address is already in use.")
+        return value
+
+
+# ---------------------------------------------------------------------------
+# Password change — POST /api/auth/change-password/
+# ---------------------------------------------------------------------------
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(min_length=8, write_only=True)

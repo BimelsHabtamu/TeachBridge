@@ -545,3 +545,49 @@ class DashboardThemeTests(DashboardTestBase):
         self.assertContains(response, "switchTheme('dark')")
         self.assertContains(response, "switchTheme('auto')")
         self.assertContains(response, "adminTheme")
+
+
+# ---------------------------------------------------------------------------
+# TeachBridge branding & Analytics Charts (Trend, Bar, Combining)
+# ---------------------------------------------------------------------------
+
+class DashboardBrandingAndChartsTests(DashboardTestBase):
+    def test_dashboard_uses_teachbridge_branding(self):
+        response, _ = self.get_dashboard()
+        self.assertContains(response, "TeachBridge")
+        self.assertNotContains(response, "AI Pedagogical Assistant")
+        self.assertNotContains(response, "Development")
+
+    def test_empty_database_renders_chart_empty_states(self):
+        response, context = self.get_dashboard()
+        charts = context["dashboard_charts"]
+        self.assertFalse(charts["has_trend_data"])
+        self.assertFalse(charts["has_bar_data"])
+        self.assertFalse(charts["has_combo_data"])
+        self.assertContains(response, "Progress Chart")
+        self.assertContains(response, "Subject Bar Chart")
+        self.assertContains(response, "Combining Chart")
+        self.assertContains(response, "No trend data yet.")
+        self.assertContains(response, "No subject data yet.")
+        self.assertContains(response, "No combined activity yet.")
+
+    def test_populated_database_renders_all_three_charts(self):
+        math_lesson = self.create_lesson(topic="Fractions", subject="Mathematics")
+        sci_lesson = self.create_lesson(topic="Water Cycle", subject="Science")
+        self.create_review(math_lesson, status=Review.Status.CORRECT)
+        self.create_review(sci_lesson, status=Review.Status.WRONG)
+
+        response, context = self.get_dashboard()
+        charts = context["dashboard_charts"]
+
+        self.assertTrue(charts["has_trend_data"])
+        self.assertTrue(charts["has_bar_data"])
+        self.assertTrue(charts["has_combo_data"])
+        self.assertEqual(charts["reviews_last_seven_days"], 2)
+        self.assertEqual(
+            {item["subject"]: item["count"] for item in charts["subject_bars"]},
+            {"Mathematics": 1, "Science": 1},
+        )
+        self.assertContains(response, 'aria-label="Lessons trend chart"')
+        self.assertContains(response, 'aria-label="Lessons by subject bar chart"')
+        self.assertContains(response, 'aria-label="Lessons and reviews combining chart"')

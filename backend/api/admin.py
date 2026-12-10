@@ -3,21 +3,32 @@ import json
 from django import forms
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin, GroupAdmin as DjangoGroupAdmin
+from django.contrib.auth.models import User, Group
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextInputWidget
 
 from .countries import (
     COUNTRIES,
-    COUNTRY_FLAGS,
     COUNTRY_NAMES,
     SUPPORTED_LANGUAGES,
-    get_all_grades,
-    get_country_flag_emoji,
+    get_country_flag,
     get_grades_for_country,
 )
 from .models import LessonPack, Review
 
 OTHER_OPTION = "__other__"
+
+
+def _flag_emoji_to_iso(flag: str) -> str:
+    """Convert a regional-indicator flag emoji to its lowercase ISO alpha-2 code."""
+    if not flag:
+        return ""
+    chars = [c for c in flag.strip() if 0x1F1E6 <= ord(c) <= 0x1F1FF]
+    if len(chars) == 2:
+        return "".join(chr(65 + ord(c) - 0x1F1E6) for c in chars).lower()
+    return ""
 
 
 class CountrySelect2Widget(forms.Select):
@@ -104,35 +115,36 @@ class LessonPackAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        all_grades = get_all_grades()
+        # Fixed grade list: Grade 1 – Grade 12, then Other
+        STANDARD_GRADES = [f"Grade {i}" for i in range(1, 13)]
 
         country_choices = [("", "--------- Select country ---------")]
         for name in COUNTRY_NAMES:
-            emoji = get_country_flag_emoji(name)
+            emoji = get_country_flag(name)
             label = f"{emoji} {name}" if emoji else name
             country_choices.append((name, label))
-        country_choices.append((OTHER_OPTION, "🌐 Other (Write your own)"))
+        country_choices.append((OTHER_OPTION, "Other (Write your own)"))
         self.fields["country"].choices = country_choices
 
         grade_choices = [("", "--------- Select grade ---------")]
-        grade_choices.extend((g, g) for g in all_grades)
-        grade_choices.append((OTHER_OPTION, "✏️ Other (Write your own)"))
+        grade_choices.extend((g, g) for g in STANDARD_GRADES)
+        grade_choices.append((OTHER_OPTION, "Other (Write your own)"))
         self.fields["grade"].choices = grade_choices
 
         language_choices = [("", "--------- Select language ---------")]
         language_choices.extend((lang, lang) for lang in SUPPORTED_LANGUAGES)
-        language_choices.append((OTHER_OPTION, "✏️ Other (Write your own)"))
+        language_choices.append((OTHER_OPTION, "Other (Write your own)"))
         self.fields["language"].choices = language_choices
 
-        # Pass lookup maps to client-side script for flag rendering and grade filtering
+        # Pass lookup maps to client-side script
         country_widget = self.fields["country"].widget
         country_widget.attrs["data-other-value"] = OTHER_OPTION
         country_widget.attrs["data-country-grades"] = json.dumps(
             {name: data["grades"] for name, data in COUNTRIES.items()}
         )
-        country_widget.attrs["data-all-grades"] = json.dumps(all_grades)
+        country_widget.attrs["data-all-grades"] = json.dumps(STANDARD_GRADES)
         country_widget.attrs["data-country-codes"] = json.dumps(
-            {name: meta["code"] for name, meta in COUNTRY_FLAGS.items()}
+            {name: _flag_emoji_to_iso(data.get("flag", "")) for name, data in COUNTRIES.items()}
         )
 
         # Populate dropdown + custom text inputs when editing an existing LessonPack
@@ -145,12 +157,7 @@ class LessonPackAdminForm(forms.ModelForm):
                 self.initial["custom_country"] = existing_country
 
             existing_grade = (self.instance.grade or "").strip()
-            valid_grades = (
-                get_grades_for_country(existing_country)
-                if existing_country in COUNTRIES
-                else all_grades
-            )
-            if existing_grade in valid_grades:
+            if existing_grade in STANDARD_GRADES:
                 self.initial["grade"] = existing_grade
             elif existing_grade:
                 self.initial["grade"] = OTHER_OPTION
@@ -203,8 +210,21 @@ class LessonPackAdmin(ModelAdmin):
 
     @admin.display(description="Country", ordering="country")
     def country_display(self, obj):
-        emoji = get_country_flag_emoji(obj.country)
-        return f"{emoji} {obj.country}" if emoji else obj.country
+        country = (obj.country or "").strip()
+        if not country:
+            return "—"
+        iso = _flag_emoji_to_iso(get_country_flag(country))
+        if iso:
+            return format_html(
+                '<span class="yia-flag-option">'
+                '<img class="yia-flag-svg" src="https://flagcdn.com/w40/{}.png" '
+                'alt="{} flag" onerror="this.style.display=\'none\'">'
+                '<span>{}</span></span>',
+                iso,
+                country,
+                country,
+            )
+        return country
 
     def get_fields(self, request, obj=None):
         fields = list(super().get_fields(request, obj))
@@ -231,3 +251,23 @@ class ReviewAdmin(ModelAdmin):
     list_filter = ("status",)
     search_fields = ("lesson__topic", "inspector__username", "note")
     readonly_fields = ("reviewed_at",)
+
+
+# ---------------------------------------------------------------------------
+# Re-register User and Group with Unfold's ModelAdmin so the action bar
+# renders a "Run" button (same as Lesson Packs).
+# ---------------------------------------------------------------------------
+admin.site.unregister(User)
+admin.site.unregister(Group)
+
+
+@admin.register(User)
+class UnfoldUserAdmin(ModelAdmin, DjangoUserAdmin):
+    """User admin with Unfold styling — adds the Run button to the action bar."""
+    pass
+
+
+@admin.register(Group)
+class UnfoldGroupAdmin(ModelAdmin, DjangoGroupAdmin):
+    """Group admin with Unfold styling."""
+    pass

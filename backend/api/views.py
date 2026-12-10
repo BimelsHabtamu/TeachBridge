@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .countries import COUNTRIES, COUNTRY_NAMES, SUPPORTED_LANGUAGES
+from .countries import COUNTRIES, COUNTRY_NAMES, FIXED_GRADES, SUPPORTED_LANGUAGES
 from .gemini_service import GeminiResponseError, GeminiServiceError, generate_lesson_content
 from .models import LessonPack, LessonStatus, Review, StudentRecord
 from .permissions import IsInspector, IsLessonOwner, IsTeacher, IsTeacherOrInspector
@@ -18,6 +18,8 @@ from .serializers import (
     LessonListSerializer,
     LessonRetrieveSerializer,
     MeSerializer,
+    MeUpdateSerializer,
+    ChangePasswordSerializer,
     ReviewSerializer,
     StudentRecordSerializer,
     TeacherRegisterSerializer,
@@ -74,29 +76,54 @@ class TeacherRegisterView(APIView):
 
 class MeView(APIView):
     """
-    GET /api/me/
-
-    Returns the currently authenticated user's identity and role.
-
-    Contract:
-      200 → { "id", "username", "email", "full_name", "role" }
-            role is one of "teacher" / "inspector", derived ONLY from
-            Django group membership — never from client input.
-
-    Access rules:
-      - Anonymous or invalid token      → 401 (JWT authentication required)
-      - Authenticated, no approved role → 403 (includes InspectorPending
-        and plain accounts; IsTeacherOrInspector enforces this)
-      - Teacher or Inspector            → 200
-
-    Exposes no password hash, tokens, or other sensitive User fields.
+    GET   /api/me/  — return current user identity and role.
+    PATCH /api/me/  — update full_name and/or email (role is never client-settable).
     """
 
     permission_classes = [IsTeacherOrInspector]
 
     def get(self, request):
-        serializer = MeSerializer(request.user)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(MeSerializer(request.user).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        serializer = MeUpdateSerializer(data=request.data, context={"request": request})
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        d = serializer.validated_data
+        u = request.user
+        if "full_name" in d:
+            parts = d["full_name"].strip().split(" ", 1)
+            u.first_name = parts[0]
+            u.last_name = parts[1] if len(parts) > 1 else ""
+        if "email" in d:
+            u.email = d["email"].strip()
+        u.save(update_fields=["first_name", "last_name", "email"])
+        return Response(MeSerializer(u).data, status=status.HTTP_200_OK)
+
+
+class ChangePasswordView(APIView):
+    """
+    POST /api/auth/change-password/
+
+    Verifies the current password then sets the new one.
+    Requires Teacher or Inspector role.
+    """
+
+    permission_classes = [IsTeacherOrInspector]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        d = serializer.validated_data
+        if not request.user.check_password(d["current_password"]):
+            return Response(
+                {"current_password": ["Current password is incorrect."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        request.user.set_password(d["new_password"])
+        request.user.save(update_fields=["password"])
+        return Response({"detail": "Password changed successfully."}, status=status.HTTP_200_OK)
 
 
 # ---------------------------------------------------------------------------
@@ -120,10 +147,11 @@ class MetaView(APIView):
                 "countries": [
                     {
                         "name": name,
-                        "grades": data["grades"],
+                        "flag": data.get("flag", ""),
+                        "grades": FIXED_GRADES,
                         "languages": data["languages"],
                     }
-                    for name, data in COUNTRIES.items()
+                    for name, data in sorted(COUNTRIES.items())
                 ],
                 "languages": SUPPORTED_LANGUAGES,
             },
